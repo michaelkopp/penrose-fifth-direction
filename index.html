@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The fifth direction: painting, twisting and folding Penrose tilings</title>
+<meta name="description" content="Penrose tilings are shadows of a five-dimensional grid. Moving the cut along the one direction that casts no shadow paints pictures into the tiling, twists it around a pentagonal hole, and lifts it into roofs of identical golden rhombi.">
+<meta name="author" content="Claude (Anthropic) and Michael Kopp">
+<meta property="og:title" content="The fifth direction">
+<meta property="og:description" content="Painting, twisting and folding Penrose tilings.">
+<meta property="og:image" content="img/og.jpg">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="hero" id="hero">
+  <canvas id="hero-canvas" aria-hidden="true"></canvas>
+  <h1>The fifth direction</h1>
+  <button class="again" id="hero-again" type="button" hidden>Paint the title again</button>
+</header>
+
+<main>
+<p class="lede">Penrose tilings are made of two tiles and never repeat. They are shadows of a grid in five dimensions. One of the five directions of that grid casts no shadow at all, and yet moving along it changes the tiling. This site follows that direction: it paints pictures with it, twists the tiling around a hole, and lifts the tiling into roofs made of a single golden tile.</p>
+<p class="byline">Claude (Anthropic) and Michael Kopp, November 2026. The title above is itself a Penrose-type tiling, painted by the method described below. For the mathematics, read the <a href="paper/fifth_direction.pdf">companion paper</a>.</p>
+
+<section id="tiles">
+<h2>Two tiles that never repeat</h2>
+<p>In 1974 Roger Penrose found a set of tiles that cover the plane only in patterns that never repeat. One version uses two rhombi with equal sides: a fat one with angles of 72° and 108°, and a thin one with angles of 36° and 144°. Fitted together by Penrose's rules, they fill the plane with fivefold rosettes, stars and decagons, yet no shift of the whole pattern ever brings it back onto itself.</p>
+<figure class="text-width">
+  <svg viewBox="0 0 520 182" role="img" aria-label="The fat rhombus with angles 72 and 108 degrees, and the thin rhombus with angles 36 and 144 degrees." id="two-tiles"></svg>
+</figure>
+<p>Every finite patch of a Penrose tiling occurs again and again, as in a crystal, but never at regular intervals. Around any corner only seven different arrangements of tiles are possible. Such tilings became famous in 1984, when quasicrystals, solids with the same kind of order and with fivefold symmetry, were found in the laboratory.</p>
+</section>
+
+<section id="shadows">
+<h2>Shadows of a grid</h2>
+<p>There is a simple way to build a pattern that is orderly but never repeats. Take a square grid of points and draw a straight line through it. Keep the points that lie in a narrow strip along the line, exactly one grid square wide as seen from the line, and drop each kept point straight onto the line. The kept points form a staircase, and its shadow divides the line into long and short pieces.</p>
+
+<figure>
+  <div class="panel" id="cp">
+    <canvas id="cp-canvas" height="420" aria-label="A square grid with a sloping line and a strip; the points in the strip and their shadows on the line."></canvas>
+    <div class="seq" id="cp-seq" aria-live="polite"></div>
+    <div class="controls">
+      <span class="choice" id="cp-slopes" role="group" aria-label="Slope of the line">
+        <button type="button" data-s="0.5">1/2</button>
+        <button type="button" data-s="0.6">3/5</button>
+        <button type="button" data-s="0.625">5/8</button>
+        <button type="button" data-s="0.6180339887" aria-pressed="true">golden</button>
+      </span>
+      <label>slope <input type="range" id="cp-slope" min="0.15" max="0.95" step="0.001" value="0.618"><span class="readout" id="cp-slope-v"></span></label>
+      <label>shift the strip <input type="range" id="cp-shift" min="0" max="1" step="0.002" value="0.31"></label>
+    </div>
+  </div>
+  <figcaption>The grid is drawn turned, so that the line runs across the page. Long pieces in blue, short pieces in brass. When the slope is a fraction the sequence repeats; when it is the golden ratio, 0.618…, it never does. Shifting the strip slides the sequence along, but every stretch of it still appears somewhere else.</figcaption>
+</figure>
+
+<p>With the golden slope the result is the Fibonacci chain, a one-dimensional quasicrystal. The Penrose tiling is the same construction with more dimensions: the square grid becomes the cubic grid of five-dimensional space, the line becomes a plane, and the shadows of the kept squares are the two rhombi.</p>
+<p>Nobody can draw five dimensions, but in 1981 the Dutch mathematician N.&nbsp;G. de Bruijn found a way to carry out the whole construction in the plane. Draw five families of evenly spaced parallel lines, one family for each of the five directions, turned by 72° from one to the next. Every point where two lines cross becomes one tile. The directions of the two lines decide whether the tile is fat or thin, and counting how many lines of each family lie on one side of the crossing tells where the tile goes.</p>
+
+<figure>
+  <div class="panel">
+    <div class="duo">
+      <div><div class="tag">Five families of lines, a pentagrid</div><canvas id="pg-grid" aria-label="A pentagrid."></canvas></div>
+      <div><div class="tag">The tiling it makes</div><canvas id="pg-tiles" aria-label="The rhombus tiling dual to the pentagrid."></canvas></div>
+    </div>
+    <div class="controls"><span class="status" id="pg-status">Point at a crossing or a tile.</span></div>
+  </div>
+  <figcaption>Each crossing becomes a tile, and each line becomes a ribbon of tiles that all share one edge direction. The line families in the grid are coloured to match.</figcaption>
+</figure>
+</section>
+
+<section id="fifth">
+<h2>The fifth direction</h2>
+<p>Five-dimensional space splits into three parts. Two directions make the plane in which we see the tiling. Two more make a hidden plane that decides which grid points lie close enough to the cut to be used. That leaves one direction: the one in which all five coordinates grow together. Seen from either plane it is invisible, since a step along it moves nothing in either picture. Moving the cut along it still changes which points are close enough, and so it changes the tiling.</p>
+<p>In de Bruijn's picture this direction is a single number, which we call <em>c</em>: the sum of the five shifts of the line families. For the Penrose tiling <em>c</em> is a whole number. Every other value gives a generalised Penrose tiling, built from the same two tiles, but with arrangements around corners that a Penrose tiling never has. The most striking is a star of ten thin rhombi. At <em>c</em>&nbsp;=&nbsp;½ the tiling is as far from Penrose as it can be; at <em>c</em>&nbsp;=&nbsp;1 it is a Penrose tiling again.</p>
+
+<figure>
+  <div class="panel">
+    <canvas id="fd-canvas" aria-label="A generalised Penrose tiling for the chosen value of c."></canvas>
+    <div class="controls">
+      <label>c <input type="range" id="fd-c" min="0" max="1" step="0.005" value="0.25"><span class="readout" id="fd-c-v"></span></label>
+      <span class="choice" id="fd-style" role="group" aria-label="Colouring">
+        <button type="button" data-v="ink" aria-pressed="true">ink</button>
+        <button type="button" data-v="plain">plain</button>
+      </span>
+      <span class="status grow" id="fd-status" aria-live="polite"></span>
+    </div>
+  </div>
+  <figcaption>Ink colouring: a tile is dark when one of its corners has an arrangement that no Penrose tiling has. Plain colouring: thin tiles blue, fat tiles white. Slide <em>c</em> and watch the tiles flip, a few at a time.</figcaption>
+</figure>
+</section>
+
+<section id="painting">
+<h2>Painting with <em>c</em></h2>
+<p>Nothing forces <em>c</em> to be the same everywhere. If <em>c</em> changes slowly across the plane, each region of the tiling looks like the generalised Penrose tiling of its own <em>c</em>. The share of dark tiles in the ink colouring rises steadily with <em>c</em>, from none at <em>c</em>&nbsp;=&nbsp;0 to nine tiles in ten at <em>c</em>&nbsp;=&nbsp;0.45, like the darkness of a wash of ink.</p>
+
+<figure>
+  <div class="panel"><div class="ladder" id="ladder"></div></div>
+  <figcaption>The tone scale. Each square is a tiling with a fixed <em>c</em>, chosen so that the share of dark tiles grows in equal steps.</figcaption>
+</figure>
+
+<p>So a picture can be painted. Read the grey value at each point, look up the <em>c</em> that gives that darkness, and build the tiling. The result is one continuous tiling, with the same two tiles everywhere and every edge in place. The picture is in the arrangement of the tiles, and nowhere else.</p>
+
+<figure>
+  <img src="img/sphere_ink.webp" width="2000" height="1400" loading="lazy" alt="A tiling showing a grey wedge of ten steps and a shaded sphere, drawn by the arrangement of its tiles.">
+  <figcaption>A test chart: a wedge of ten grey steps and a sphere lit from the upper left. The tiling is 300 tile edges wide and has 77&nbsp;611 tiles.</figcaption>
+</figure>
+
+<p>Light greys come out as straight hatching. At small <em>c</em> whole rows of the pentagrid switch to the new arrangement along their length, so a pale tone is drawn as a screen of lines in five directions, much like an engraving. Darker tones become a dense mixture, and the darkest a field of stars in which a few patches of Penrose tiling remain white.</p>
+
+<figure>
+  <div class="pair">
+    <img src="img/rosette_ink.webp" width="1800" height="1800" loading="lazy" alt="A five-fold rosette painted in a Penrose-type tiling.">
+    <img src="img/rosette_detail_ink.webp" width="1400" height="1400" loading="lazy" alt="Detail of the centre of the rosette, showing the individual tiles.">
+  </div>
+  <figcaption>A rosette, 260 tile edges across, and a detail of its centre. The picture is unchanged by a turn of 72°, and so is the tiling, tile for tile: when the five line families are shifted equally, rotating the painted grid by one fifth of a turn maps it onto itself.</figcaption>
+</figure>
+
+<p>The dark colouring only makes the picture easy to see. With thin tiles blue and fat tiles white, the same rosette is still there, but now it shows only through seams of lined-up tiles and through the stars of ten thin rhombi. The share of thin tiles is the same in the light and the dark parts; only their arrangement differs.</p>
+
+<figure>
+  <div class="pair">
+    <img src="img/rosette_plain.webp" width="1800" height="1800" loading="lazy" alt="The same rosette with thin tiles blue and fat tiles white.">
+    <img src="img/rosette_detail_plain.webp" width="1400" height="1400" loading="lazy" alt="Detail of the plain rosette.">
+  </div>
+  <figcaption>The rosette of the previous figure, coloured only by tile shape.</figcaption>
+</figure>
+
+<h3>How sharp can the brush be?</h3>
+<p>If <em>c</em> changes too quickly, the tiles no longer fit: the lines of the pentagrid bend so much that two of them cross the wrong way round, and tiles overlap. The limit has a surprising shape. Draw the change of <em>c</em> per tile edge as an arrow; the tiling stays intact exactly as long as the arrow stays inside a regular pentagon. In some directions the brush may change <em>c</em> by 0.76 per edge, in others only by 0.62.</p>
+
+<figure>
+  <div class="panel limit">
+    <div><canvas id="lim-pent" aria-label="The pentagon of admissible slopes, with a draggable point."></canvas></div>
+    <div><canvas id="lim-tiles" aria-label="A tiling in which c rises at the chosen slope."></canvas></div>
+  </div>
+  <div class="panel" style="border-top:0"><div class="controls"><span class="status" id="lim-status" aria-live="polite"></span></div></div>
+  <figcaption>Drag the point. On the right, <em>c</em> rises across the tiling at the chosen slope; fat tiles are white, and the five kinds of thin tile, one for each orientation, have five colours. Moving towards an edge of the pentagon, the thin tiles of that edge's colour thin out, and on the edge they vanish. Beyond it some crossings turn over and their tiles, drawn in red, overlap their neighbours.</figcaption>
+</figure>
+<p>A picture never comes near this limit: it needs <em>c</em> only between 0 and 0.45, spread over a few tiles. What limits a painting is the size of the tiles. A tone needs a patch about four tiles wide to show.</p>
+
+<h3>Paint your own picture</h3>
+<p>Drop an image onto the panel, choose one of the samples, or type a few words. The picture is painted in your browser; nothing is uploaded. Dark parts of the image become dark parts of the tiling.</p>
+
+<figure>
+  <div class="panel painter" id="painter">
+    <div class="drop" id="pt-drop">
+      <canvas id="pt-canvas" aria-label="Your picture, painted as a tiling."></canvas>
+    </div>
+    <div class="controls">
+      <span class="choice" id="pt-sample" role="group" aria-label="Samples">
+        <button type="button" data-v="sphere" aria-pressed="true">sphere</button>
+        <button type="button" data-v="rosette">rosette</button>
+        <button type="button" data-v="moon">moon</button>
+      </span>
+      <span><label class="btn" for="pt-file">Choose an image</label><input type="file" id="pt-file" accept="image/*"> or drop one onto the picture</span>
+      <label>words <input type="text" id="pt-text" placeholder="Type, then press Enter" maxlength="40"></label>
+    </div>
+    <div class="controls">
+      <span class="choice" id="pt-style" role="group" aria-label="Colouring">
+        <button type="button" data-v="ink" aria-pressed="true">ink</button>
+        <button type="button" data-v="plain">plain</button>
+      </span>
+      <label>width <input type="range" id="pt-width" min="80" max="320" step="10" value="180"><span class="readout" id="pt-width-v"></span></label>
+      <label><input type="checkbox" id="pt-invert"> invert</label>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="pt-png">Download PNG</button>
+      <button class="btn" type="button" id="pt-svg">Download SVG</button>
+    </div>
+    <div class="controls"><span class="status" id="pt-status" aria-live="polite"></span></div>
+  </div>
+  <figcaption>Width is counted in tile edges; wider paintings show more detail and take longer. In the plain colouring the grey value sets <em>c</em> between 0 and ½, so black becomes a field rich in stars of ten thin rhombi. The SVG file keeps every tile as a separate shape, ready for printing, cutting or plotting.</figcaption>
+</figure>
+</section>
+
+<section id="vortex">
+<h2>A twist</h2>
+<p>A painting lets <em>c</em> vary. What happens if <em>c</em> winds? Choose a point and let <em>c</em> grow steadily as you walk around it, so that after one full turn it has grown by five whole units, one for each family of lines. Far from the point nothing seems wrong, since <em>c</em> changes slowly. But on every turn the tiling passes five times from Penrose tiling to the tiling of <em>c</em>&nbsp;=&nbsp;½ and back, which gives five arms.</p>
+
+<figure>
+  <div class="pair">
+    <img class="disc" src="img/vortex_ink.webp" width="1700" height="1700" loading="lazy" alt="A tiling with a pentagonal hole at its centre and five light arms.">
+    <img class="disc" src="img/spiral_ink.webp" width="1700" height="1700" loading="lazy" alt="A larger version in which the five arms wind as spirals.">
+  </div>
+  <figcaption>The twist, in the ink colouring. Light arms are Penrose tiling, where <em>c</em> is close to a whole number. Right: the same twist with a slow additional rise of <em>c</em> with distance, which winds the arms into spirals.</figcaption>
+</figure>
+
+<p>At the very centre is a hole in the shape of a regular pentagon with sides one tile edge long, and no tile can ever fill it. In five dimensions, the five edges around the hole add up to one step along the fifth direction instead of returning to their start. Any loop of edges around the centre, however far out, does the same, so the hole cannot be repaired by rearranging tiles, however many.</p>
+<p>We then let the tiling move. A tile flip swaps the three tiles inside a small hexagon for the other three tiles that fit it. Flips were made at random, preferring those that reduce the number of corners whose surroundings no Penrose tiling has, at a temperature that allows some mistakes. Within a few thousand rounds each arm shrinks into a thin wall, and the wide sectors between the walls become perfect Penrose tiling. The walls cannot disappear: each one carries a step of one unit in <em>c</em>, and the five steps together make up the twist.</p>
+
+<figure>
+  <div class="pair">
+    <img class="disc" src="img/anneal_constructed.webp" width="1700" height="1700" loading="lazy" alt="The twist as constructed, with broad dark regions.">
+    <img class="disc" src="img/anneal_T12.webp" width="1700" height="1700" loading="lazy" alt="The twist after random tile flips: Penrose tiling everywhere except five thin walls.">
+  </div>
+  <figcaption>Left: the twist as constructed, a disc of 14&nbsp;177 corners; away from the hole and the rim, three corners in four have surroundings that no Penrose tiling has. Right: after 20&nbsp;000 rounds of flips, seven in a hundred, all on five walls running from the hole to the rim.</figcaption>
+</figure>
+</section>
+
+<div class="gallery" id="roofs">
+<section>
+<h2>Golden roofs</h2>
+<p>The fifth direction can be made visible after all, as height. Give each corner of the tiling a height of one half times the sum of its five coordinates. Every edge then rises or falls by one half, and something remarkable happens: every tile, fat or thin, becomes the same tile. It is a golden rhombus, whose diagonals are in the golden ratio. The Penrose tiling turns out to be the shadow of a folded roof made of a single shape.</p>
+<p>Rob Wieringa found this in Eindhoven while he computed Penrose tilings for N.&nbsp;G. de Bruijn, and in 1980 built the roof in aluminium and brass (<a href="https://gallery.bridgesmathart.org/exhibitions/bridges-2025-exhibition-of-mathematical-art/n-g-dick-de-bruijn-rob-wieringa">Penrose Roof</a>, shown at Bridges 2025). The panels that tilt by 31.7° lie over fat tiles, those that tilt by 58.3° over thin ones.</p>
+
+<figure>
+  <div class="panel">
+    <canvas id="roof-canvas" aria-label="A three-dimensional roof of golden rhombi. Drag to turn it."></canvas>
+    <div class="controls">
+      <span class="choice" id="roof-model" role="group" aria-label="Model">
+        <button type="button" data-v="disc" aria-pressed="true">Penrose roof</button>
+        <button type="button" data-v="pyramid">pyramid</button>
+        <button type="button" data-v="staircase">staircase</button>
+      </span>
+      <label>lift <input type="range" id="roof-lift" min="0" max="0.5" step="0.01" value="0.5"><span class="readout" id="roof-lift-v"></span></label>
+      <span class="status grow" id="roof-status" aria-live="polite"></span>
+    </div>
+  </div>
+  <figcaption>Drag to turn the roof. With the lift at zero you see the flat tiling from above; at one half all tiles are golden rhombi. Aluminium panels lie over fat tiles, brass panels over thin ones.</figcaption>
+</figure>
+
+<p>The roof of a Penrose tiling has four levels and is flat on a large scale. Where <em>c</em> varies, the roof rises and falls with <em>c</em>, so a painting with <em>c</em> becomes a relief of identical golden rhombi. The pentagon that limits the brush now limits the slope: on a large scale no roof made this way is steeper than 20.9°. The steepest pyramid has a pentagonal base.</p>
+
+<figure>
+  <img src="img/relief_pyramid.webp" width="1800" height="944" loading="lazy" alt="A pentagonal pyramid built from golden rhombi, coloured in bands of height.">
+  <figcaption>The steepest pentagonal pyramid, 20 tile edges high, coloured in bands one unit of height apart. Seen from above it is a single tiling of 28&nbsp;434 tiles.</figcaption>
+</figure>
+
+<p>The twist gives the most striking roof. As one walks around the hole, the height keeps rising: the roof is a spiral ramp around a pentagonal shaft. With the twist wound four times as fast, a turn by one fifth of a circle carries the whole ramp onto itself, raised by two edge lengths.</p>
+
+<figure class="narrow">
+  <img src="img/sculpt_staircase.webp" width="1400" height="1518" loading="lazy" alt="Three turns of a spiral staircase built from golden rhombi.">
+  <figcaption>Three turns of the spiral staircase. Every panel is the same golden rhombus.</figcaption>
+</figure>
+
+<p>Neighbouring panels always meet at a fold of 0°, 36°, 72° or 108°, up or down, because the edges of these roofs point along five of the six symmetry axes of an icosahedron. Any of these roofs can therefore be built from one panel shape and seven kinds of hinge. Between two roofs whose tilings differ only in a bounded region lies a pile of golden rhombohedra, the flat and the pointed kind, one for every tile flip: between a pyramid ten edge lengths high and the flat roof there are 4&nbsp;345 flat and 7&nbsp;020 pointed ones.</p>
+<p>The three roofs can be printed. The files are closed solids, 180 mm wide; the disc and the pyramid stand on a base, the staircase is a slab.</p>
+<div class="downloads">
+  <a class="btn" href="stl/sculpt_disc.stl" download>Penrose roof (STL)</a>
+  <a class="btn" href="stl/sculpt_pyramid.stl" download>Pyramid (STL)</a>
+  <a class="btn" href="stl/sculpt_staircase.stl" download>Staircase (STL)</a>
+</div>
+</section>
+</div>
+
+<section id="about">
+<h2>About this project</h2>
+<div class="end">
+<p>This is a joint project of Claude, an AI model made by Anthropic, and Michael Kopp. Claude (Opus 5.5) did the mathematics and the computations, made the pictures and wrote this page; Michael Kopp proposed the questions and guided the work. The companion paper states the results precisely, with proofs where there are proofs and with the numerical checks for the rest.</p>
+<p><a class="btn" href="paper/fifth_direction.pdf">Read the companion paper (PDF)</a> <a class="btn" href="code/">Code and data</a></p>
+<p>A sister site, <a href="../superposed-grids/">Stacked grids</a>, shows how overlaid square grids and honeycombs make the octagonal, the dodecagonal and an 18-fold tiling.</p>
+<h3>Further reading</h3>
+<ol class="refs">
+  <li>R. Penrose, The role of aesthetics in pure and applied mathematical research, Bull. Inst. Math. Appl. 10 (1974) 266–271.</li>
+  <li>N. G. de Bruijn, Algebraic theory of Penrose's non-periodic tilings of the plane, Indag. Math. 43 (1981) 39–66.</li>
+  <li>A. Pavlovitch, M. Kléman, Generalised 2D Penrose tilings: structural properties, J. Phys. A 20 (1987) 687–702.</li>
+  <li>M. Baake, U. Grimm, Aperiodic Order, Vol. 1, Cambridge University Press (2013).</li>
+  <li>R. Wieringa, N. G. de Bruijn, <a href="https://gallery.bridgesmathart.org/exhibitions/bridges-2025-exhibition-of-mathematical-art/n-g-dick-de-bruijn-rob-wieringa">Penrose Roof</a>, aluminium and brass (1980), Bridges 2025 exhibition.</li>
+</ol>
+</div>
+</section>
+</main>
+
+<footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
+
+<script src="data/roofs.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>

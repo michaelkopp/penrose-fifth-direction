@@ -1,0 +1,367 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[margin=2cm,columnsep=0.7cm]{geometry}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\emergencystretch=1.5em
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\ee}{\mathbf{e}}
+\newcommand{\uu}{\mathbf{u}}
+\newcommand{\aaa}{\mathbf{a}}
+\newcommand{\floor}[1]{\lfloor #1\rfloor}
+
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+{\Large\bfseries THE FIFTH DIRECTION OF THE PENROSE TILING:\\[2pt] PAINTED, TWISTED AND FOLDED\\[2pt] GENERALISED PENROSE TILINGS\par}
+\vspace{12pt}
+{\large Claude (Anthropic)\textsuperscript{$*$}\qquad Michael Kopp\textsuperscript{$\dagger$}\par}
+\vspace{6pt}
+November 26, 2026
+\end{center}
+\vspace{10pt}
+}]
+
+\begingroup
+\renewcommand{\thefootnote}{\fnsymbol{footnote}}
+\footnotetext[1]{Claude Opus 5.5, model string \texttt{claude-opus-5-5}, run as an agent with file, shell and browser access at extra reasoning effort; the computations ran in its workspace. Work carried out in October and November 2026.}
+\footnotetext[2]{Corresponding author: \texttt{mkopp911@gmail.com}}
+\endgroup
+
+\begin{abstract}
+The Penrose rhombus tilings are the duals of de Bruijn's pentagrids, sections of the cubic lattice $\Z^5$. The direction $\bb=(1,1,1,1,1)$ projects to zero both in the plane of the tiling and in the internal plane; translating the cut along it changes the offset sum $c=\sum_k\gamma_k$ of the pentagrid and turns the Penrose tiling into the generalised Penrose tilings of Pavlovitch and Kl\'eman. We let $c$ depend on the position. If the gradient of $c$, measured per edge length, stays in a compact subset of the open regular pentagon with circumradius $2/\tau^2$ and vertices in the directions of the edge vectors, the dual of the curved pentagrid is a rhombus tiling of the plane; for linear $c$ the pentagon is sharp, and on each of its edges the thin rhombi of one orientation have density zero. A slowly varying $c$ produces a tiling that looks locally like the generalised Penrose tiling of the local $c$; the share of tiles at a vertex star that no Penrose tiling contains rises from $0$ to $0.90$ as $c$ goes from $0$ to $0.45$, so that grey-scale images can be rendered by the arrangement of the tiles alone. A field $c$ that grows by $5w$ around a point gives an index vortex, around which every closed edge path sums to $w\bb$ in $\Z^5$, so that no rearrangement of finitely many tiles can remove it; for $w=1$ the tiling covers the plane outside a regular pentagon of edge $1$. For suitable offsets the vortex has an exact five-fold symmetry, which lifts to a five-fold screw axis. Under random flips with a local energy, its five arms contract into five domain walls. Finally, the map $K\mapsto(\sum_kK_k\ee_k,\frac12\sum_kK_k)$ turns every tile of every such tiling into the same golden rhombus, a face of the rhombic triacontahedron; Wieringa's roof is the case $c=0$. All folds are multiples of $36^\circ$, the large-scale slope of these roofs is at most $\arctan\tau^{-2}=20.9^\circ$, and the solid between two roofs whose tilings differ on a bounded set is a pile of golden rhombohedra. We describe paintings, a pentagonal pyramid and a helicoidal staircase built in this way.
+\end{abstract}
+
+\section{Introduction}
+
+De Bruijn obtained the Penrose rhombus tilings as the duals of pentagrids, five families of equally spaced parallel lines in the directions $\ee_k=(\cos\frac{2\pi k}5,\sin\frac{2\pi k}5)$ with offsets $\gamma_k$, and as the projections of the points of $\Z^5$ selected by a plane~\cite{deBruijn81}. The offset sum $c=\sum_k\gamma_k$ is the coordinate of the cut along $\bb=(1,1,1,1,1)$. For $c\in\Z$ the dual is a Penrose tiling; other values give the generalised Penrose tilings, which consist of the same two rhombi but contain vertex configurations that do not occur in Penrose tilings, among them stars of ten thin rhombi~\cite{PK87,BG13}. The vector $\bb$ projects to zero in the physical and in the internal plane, which is why the usual four-dimensional description of these tilings does not see it.
+
+This note studies what happens when $c$ is not constant. Section~\ref{sec:grid} shows that the dual of a pentagrid with a common, position-dependent shift is a rhombus tiling as long as the gradient of $c$ stays inside a regular pentagon (Theorem~\ref{thm:pentagon}), and computes the densities of the tiles on linear ramps. Section~\ref{sec:paint} records the frequencies and the vertex configurations of the generalised Penrose tilings as functions of $c$ and uses them to render images. Section~\ref{sec:vortex} treats a field $c$ that winds around a point, and Section~\ref{sec:roof} the lift of these tilings into roofs of golden rhombi. Results that rest on computation are marked as such; the scripts that produce them are listed in Section~\ref{sec:code}.
+
+\section{Pentagrids with a common shift}\label{sec:grid}
+
+\subsection{Set-up}
+Let $\tau=(1+\sqrt5)/2$ and $\uu_0,\dots,\uu_4$ the standard basis of $\Z^5$. For $K\in\Z^5$ put $\pi(K)=\sum_kK_k\ee_k$. Let $c\colon\R^2\to\R$ be a $C^1$ function with bounded gradient and $\gamma\in\R^5$ with $\sum_k\gamma_k=0$, and define on the grid plane
+\begin{equation}\label{eq:grid}
+f_k(x)=x\cdot\ee_k+\gamma_k+\delta(x),\qquad \delta(x)=\tfrac15\,c\bigl(\tfrac52x+P_0\bigr),
+\end{equation}
+where $P_0=\sum_k\gamma_k\ee_k$. The lines of family $k$ are the level sets $L_{k,n}=f_k^{-1}(n)$, $n\in\Z$. The shift $\delta$ is the same for all five families, so the cut is displaced along $\bb$ only, and the offset sum at $x$ is $\sum_k\gamma_k+5\delta(x)=c(\frac52x+P_0)$. Adding an integer to $\gamma_k$ only renumbers the lines of family $k$; the normalisation $\sum_k\gamma_k=0$ is therefore no restriction once $c$ is allowed to change by integers. A mesh of the arrangement is a connected component of the complement of all lines; on a mesh $F$ the vector $K(F)=\floor{f(x)}$ is constant. A crossing $p$ of $L_{r,n}$ and $L_{s,m}$, $r\ne s$, defines $K(p)\in\Z^5$ by $K_r=n$, $K_s=m$ and $K_k=\floor{f_k(p)}$ otherwise, and the rhombus
+\[
+R_p=\pi(K(p))-[0,1]\ee_r-[0,1]\ee_s,
+\]
+whose vertices are $\pi(K(F))$ for the four meshes $F$ at $p$. The factor $\frac52$ in~\eqref{eq:grid} is the scale between the grid and the tiling: since $\sum_k\ee_k=0$ and $\sum_k\ee_k\ee_k^{\mathsf T}=\frac52 I$,
+\begin{equation}\label{eq:affine}
+\sum_k f_k(x)\,\ee_k=\tfrac52x+P_0,
+\end{equation}
+whatever $\delta$ is.
+
+\begin{lemma}\label{lem:near}
+For every mesh $F$ and $x\in F$, $|\pi(K(F))-\frac52x-P_0|<\tau$. Thus the vertex $\pi(K(F))$ lies within $\tau$ of the point $X=\frac52x+P_0$ of the plane of the tiling, and the offset sum at $x$ is $c(X)$.
+\end{lemma}
+
+\begin{proof}
+By~\eqref{eq:affine}, $\pi(K(F))=\frac52x+P_0-\sum_k\{f_k(x)\}\ee_k$, and $\{\sum_kt_k\ee_k: t\in[0,1]^5\}$ is the regular decagon with centre $0$ and circumradius $|\ee_4+\ee_0+\ee_1|=\tau$; its vertices are attained only for $t\in\{0,1\}^5$, while $\{f_k\}\in[0,1)$.
+\end{proof}
+
+We write $g=\nabla c$ for the gradient on the plane of the tiling, so that $\nabla\delta=g/2$, and $\cP$ for the closed regular pentagon with vertices $\frac2{\tau^2}\ee_k$, $k=0,\dots,4$. Its inradius is $1/\tau$ and its edges face the directions $-\ee_k$.
+
+\begin{lemma}\label{lem:pent}
+For $v\in\R^2$ and $r\ne s$ let $D_{rs}(v)=\det(\ee_r+v,\ee_s+v)$. Then $D_{rs}(v)=\det(\ee_r,\ee_s)+(\ee_r-\ee_s)\times v$, and $D_{rs}(v)$ has the sign of $\det(\ee_r,\ee_s)$ for all pairs $r\ne s$ if and only if $2v$ lies in the interior of $\cP$. On the edge of $\cP$ facing $-\ee_j$ the determinant of the pair $\{j-1,j+1\}$ vanishes.
+\end{lemma}
+
+\begin{proof}
+The formula is bilinearity of the determinant. $D_{rs}(v)=0$ is a line at distance $|\det(\ee_r,\ee_s)|/|\ee_r-\ee_s|=\cos(\varphi/2)$ from the origin, where $\varphi\in\{72^\circ,144^\circ\}$ is the angle between $\ee_r$ and $\ee_s$, with normal perpendicular to $\ee_r-\ee_s$, that is, along the bisector of $\ee_r$ and $\ee_s$; the origin lies on the admissible side. For the thin pairs $\{j-1,j+1\}$ the bisector is $\ee_j$ and the distance $\cos72^\circ=1/(2\tau)$; the five lines bound the pentagon $\frac12\cP$, and the line of the pair $\{j-1,j+1\}$ is on the side of $-\ee_j$ (at $v=-\frac1{2\tau}\ee_j$ one checks $D=0$). For the fat pairs the distance is $\cos36^\circ=\tau/2$, larger than the circumradius $1/\tau^2$ of $\frac12\cP$, so these lines do not meet it.
+\end{proof}
+
+\subsection{Admissible gradients}
+
+\begin{theorem}\label{thm:pentagon}
+Suppose that $\nabla c(\R^2)$ is contained in a compact subset of the interior of $\cP$. Then:
+\begin{enumerate}
+\item[(a)] for each $k$ the lines $L_{k,n}$, $n\in\Z$, are disjoint complete $C^1$ curves, each the graph of a function over the line $\R\ee_k^\perp$;
+\item[(b)] for $r\ne s$ the map $\Phi_{rs}=(f_r,f_s)$ is a bi-Lipschitz $C^1$ diffeomorphism of $\R^2$; in particular $L_{r,n}$ and $L_{s,m}$ meet in exactly one point, transversally, and there $\det(\nabla f_r,\nabla f_s)$ has the sign of $\det(\ee_r,\ee_s)$;
+\item[(c)] if no three lines pass through one point, the rhombi $R_p$ tile the plane: they cover it and have disjoint interiors.
+\end{enumerate}
+For a given field $c$ the condition in (c) holds for almost all $\gamma$ in the hyperplane $\sum_k\gamma_k=0$.
+\end{theorem}
+
+Part (a) is proved by monotonicity along $\ee_k$, part (b) by a mean value argument that uses the convexity of $\cP$ and Lemma~\ref{lem:pent}, and part (c) by showing that the dual complex maps to the plane by a proper local homeomorphism, using (b) at every crossing and Lemma~\ref{lem:near} for properness.
+
+\begin{proof}
+Let $C\subset\operatorname{int}\cP$ be a compact convex set containing $\nabla c(\R^2)$, for instance the convex hull of the given compact set. Then $|\nabla\delta|\le\frac12\max_{g\in C}|g|<1/\tau^2$.
+
+(a) Write $x=s\ee_k+t\ee_k^\perp$. Then $\partial_sf_k=1+\ee_k\cdot\nabla\delta\ge1-\tau^{-2}=\tau^{-1}$, so for every $t$ the function $s\mapsto f_k$ is an increasing bijection of $\R$. By the implicit function theorem $L_{k,n}$ is the graph of a $C^1$ function $s_n(t)$, and $s_n<s_{n+1}$.
+
+(b) Let $A$ be the matrix with rows $\ee_r,\ee_s$ and $\mathbf 1=(1,1)^{\mathsf T}$. For $x,y\in\R^2$,
+\[
+\Phi_{rs}(x)-\Phi_{rs}(y)=\bigl(A+\mathbf 1\bar v^{\mathsf T}\bigr)(x-y)
+\]
+with $\bar v=\int_0^1\nabla\delta(y+t(x-y))\,dt$, and $2\bar v\in C$ by convexity. By Lemma~\ref{lem:pent}, $\det(A+\mathbf1v^{\mathsf T})=D_{rs}(v)$ has the sign of $\det(\ee_r,\ee_s)$ and, $C$ being compact, modulus at least some $\varepsilon>0$ for $2v\in C$; the entries are bounded by $2$. Hence $|\Phi_{rs}(x)-\Phi_{rs}(y)|\ge\frac{\varepsilon}{4}\,|x-y|$, since a $2\times2$ matrix $M$ with entries of modulus at most $2$ satisfies $|Mz|\ge|\det M|\,|z|/4$. Thus $\Phi_{rs}$ is injective, proper, and by the inverse function theorem open; its image is open and closed, so $\Phi_{rs}$ is a bi-Lipschitz diffeomorphism. The lines $L_{r,n}=\Phi_{rs}^{-1}(\{n\}\times\R)$ and $L_{s,m}=\Phi_{rs}^{-1}(\R\times\{m\})$ meet only in $\Phi_{rs}^{-1}(n,m)$, where the Jacobian determinant is $D_{rs}(\nabla\delta)$.
+
+(c) \emph{Meshes.} Every mesh lies in some $\Phi_{rs}^{-1}((n,n+1)\times(m,m+1))$, which is bounded by (b), and only finitely many lines meet a bounded set. A mesh $F$ is simply connected, since every line is a closed set that is unbounded in both directions, and its boundary is a simple closed curve made of finitely many arcs of lines: at a corner $p$ only two lines meet, and $F$ cannot contain two opposite quadrants at $p$, because $K(F)$ is constant on $F$.
+
+\emph{Vertex stars.} Traverse $\partial F$ counterclockwise and let the arcs lie on lines of the families $k_1,\dots,k_m$. Crossing the $i$-th arc outwards changes $K_{k_i}$ by $\varepsilon_i=\pm1$, so the neighbouring mesh has vertex $\pi(K(F))+\varepsilon_i\ee_{k_i}$, and the outward normal along the arc is a positive multiple of $\nu=\varepsilon_i(\ee_{k_i}+\nabla\delta)$. At the corner $p$ between the arcs $i$ and $i+1$, $F$ is locally the quadrant where $\varepsilon_if_{k_i}$ and $\varepsilon_{i+1}f_{k_{i+1}}$ lie below their values at $p$, and the outward normal turns counterclockwise by an angle in $(0,\pi)$; by (b) the edge vector turns from $\varepsilon_i\ee_{k_i}$ to $\varepsilon_{i+1}\ee_{k_{i+1}}$ in the same sense, by an angle in $(0,\pi)$, and this angle is the angle at $\pi(K(F))$ of the rhombus $R_p$, which has the edges $\varepsilon_i\ee_{k_i}$ and $\varepsilon_{i+1}\ee_{k_{i+1}}$ there. Along each arc the angle between $\nu$ and $\varepsilon_i\ee_{k_i}$ is less than $\pi/2$, because $|\nabla\delta|<1$. Lift both directions to continuous angle functions along $\partial F$, constant along arcs for the edge vectors. Their difference stays in $(-\pi/2,\pi/2)$: along arcs by the last remark, and across a corner it changes by the difference of two angles in $(0,\pi)$ while remaining congruent modulo $2\pi$ to a value in $(-\pi/2,\pi/2)$. The total turning of the outward normal of a simple closed piecewise $C^1$ curve with convex corners is $2\pi$; hence the edge vectors turn once around, and the rhombi at the corners of $F$ fill a neighbourhood of $\pi(K(F))$ exactly once.
+
+\emph{Covering.} The lines and crossings decompose $\R^2$ into cells; the dual complex $\Delta$, with a vertex for each mesh, an edge for each arc and a square for each crossing, is again homeomorphic to $\R^2$. Map it to the plane by sending the mesh $F$ to $\pi(K(F))$ and the square of $p$ affinely onto $R_p$. By the previous step this map $\rho$ is a local homeomorphism at the vertices; at interior points of edges it is one because the two rhombi containing an edge of a vertex star are consecutive in it and lie on opposite sides of the edge. By Lemma~\ref{lem:near}, $\rho$ is proper. A proper local homeomorphism between connected manifolds is a covering map, and $\R^2$ is simply connected; so $\rho$ is a homeomorphism, which is the assertion.
+
+\emph{Genericity.} Three lines of families $r,s,t$ meet only if $f_t(\Phi_{rs}^{-1}(n,m))=l$. For fixed $\gamma_r,\gamma_s$ and integers $n,m,l$ this fixes $\gamma_t-\gamma_u$ for any fourth index $u$ (keeping the sum zero), a null set; there are countably many conditions.
+\end{proof}
+
+\begin{remark}
+For $\delta=0$ this is de Bruijn's theorem. The same argument applies to any multigrid whose lines are complete curves in which two lines of different families meet once, transversally and with the orientation of a straight multigrid; compare~\cite{deBruijn86,GR86}. The bound $|\nabla\delta|<1$ used for the vertex stars is weaker than $2\nabla\delta\in\cP$.
+\end{remark}
+
+\subsection{Linear ramps}
+
+\begin{proposition}\label{prop:ramp}
+Let $c(X)=c_0+g\cdot X$ with $g$ constant.
+\begin{enumerate}
+\item[(a)] If $g\in\operatorname{int}\cP$, the rhombi of orientation $\{r,s\}$ have density $|D_{rs}(g/2)|/6.25$ per unit area. The total density of tiles, $\sum_{r<s}|\det(\ee_r,\ee_s)|/6.25=1.2311$, does not depend on $g$. As $g$ tends to a point in the relative interior of the edge of $\cP$ facing $-\ee_j$, the density of the thin rhombi with edges $\ee_{j-1},\ee_{j+1}$ tends to zero, and only this one.
+\item[(b)] If $g\notin\cP$, then $D_{rs}(g/2)$ has the wrong sign for some pair, every crossing of these two families has reversed orientation, and wherever a mesh has a reversed corner next to a corner of the correct orientation, two rhombi of its vertex star overlap.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) The map $\Phi_{rs}$ is affine with determinant $D_{rs}(g/2)$, so the crossings of $r$ and $s$ have density $|D_{rs}(g/2)|$ in the grid plane; by Lemma~\ref{lem:near} the rhombi lie within a bounded distance of the image of the crossings under $x\mapsto\frac52x+P_0$, which divides densities by $6.25$. Inside $\cP$, $|D_{rs}|=\sigma_{rs}D_{rs}$ with $\sigma_{rs}=\operatorname{sign}\det(\ee_r,\ee_s)$, and $\sum_{r<s}\sigma_{rs}(\ee_r-\ee_s)$ is invariant under the rotation by $72^\circ$, which permutes the pairs, hence zero. The rest follows from Lemma~\ref{lem:pent}.
+(b) In the argument for Theorem~\ref{thm:pentagon}(c), a reversed corner turns the edge vectors clockwise. The rhombus placed there and the rhombus of the neighbouring corner of correct orientation then lie on the same side of their common edge.
+\end{proof}
+
+On ramps $c=-sX_1$ the measured densities of the thin orientations agree with $|D_{rs}(g/2)|/6.25$ within $3\%$, and the orientation $\{1,4\}$ dies out at $s=1/\tau$. The ramps $c=-0.58X_1$ and $c=0.74X_1$ give tilings, and in the duals of the ramps $c=-0.66X_1$ and $c=0.80X_1$ reversed rhombi overlap their neighbours, in agreement with the inradius $1/\tau=0.618$ and circumradius $2/\tau^2=0.764$ of $\cP$ (Figure~\ref{fig:limits}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{fig/paint_limits.pdf}
+\caption{(a) Share of tiles with a non-Penrose vertex star at a corner across a jump of $c$ from $0$ to $0.4$, smoothed with Gaussians of width $\sigma$. (b) Densities of the thin rhombi on the ramps $c=-sX_1$, measured (points) and $|D_{rs}(g/2)|/6.25$ (lines). (c) The admissible gradients, the pentagon $\cP$.}
+\label{fig:limits}
+\end{figure*}
+
+\section{Generalised Penrose tilings and painting}\label{sec:paint}
+
+\subsection{Index classes}
+For constant $c$ the vertices $\pi(K)$ of the dual are the lattice points whose internal coordinates lie in a window: $K$ is a vertex if and only if
+\begin{multline*}
+\Bigl(\sum_k\gamma_k\ee_{2k}-\sum_kK_k\ee_{2k},\;c-\sum_kK_k\Bigr)\\
+\in Z=\sum_k[0,1)\,(\ee_{2k},1),
+\end{multline*}
+the half-open rhombic icosahedron~\cite{deBruijn81,PK87,BG13}. The index $\sum_kK_k$ of a vertex therefore takes the values $j$ with $c-j\in(0,5)$, five values unless $c\in\Z$, and the vertices of index $j$ have internal points uniformly distributed in the slice $Z_{c-j}$ of $Z$ at height $c-j$.
+
+\begin{proposition}\label{prop:classes}
+Let $0\le c<1$. The vertices of index $j$ with $c-j\in(0,1)$, that is $j=0$ for $c>0$, have frequency $c^2/(2(1+\tau^2))=0.1382\,c^2$. For $c=0$ this class is empty, which is the Penrose case with four classes.
+\end{proposition}
+
+\begin{proof}
+Let $A(h)$ be the area of $Z_h$. For $0\le h\le1$ the slice is $h$ times the pentagon $Z_1$ with vertices $\ee_{2k}$, since $\sum t_k=h\le1$ forces $t_k\le1$; so $A(h)=h^2A(1)$. The slice $Z_2$ is the pentagon with vertices $\ee_{i}+\ee_{i+1}$, of circumradius $\tau$, and $Z_{5-h}=-Z_h$; so $A(2)=A(3)=\tau^2A(1)$, $A(4)=A(1)$. The number of vertices per unit area equals the number of rhombi per unit area (Euler's formula for a tiling by quadrilaterals), which is the density of crossings of the pentagrid divided by $6.25$ and does not depend on $c$. Hence $\sum_{m=0}^4A(c+m)$ is independent of $c$ and equals $2(1+\tau^2)A(1)$, its value at $c=0$, and the frequency of the class at height $c$ is $c^2A(1)/(2(1+\tau^2)A(1))$.
+\end{proof}
+
+The reflection $x\mapsto-x$ maps the pentagrid with offsets $\gamma$ to the one with offsets $-\gamma$ and $K$ to $-K-\bb$, and $c$ and $c+1$ give the same tiling; so all statistics of vertex stars are symmetric under $c\mapsto1-c$. Measured: $0.008$ at $c=\frac14$ and $0.034$ at $c=\frac12$ for the class of Proposition~\ref{prop:classes}.
+
+\subsection{Vertex stars and the tone curve}
+We call a vertex star (the set of edge directions at a vertex) Penrose if it occurs in a Penrose tiling; there are $7$ up to isometry and $62$ in absolute orientation. Generalised Penrose tilings for all $c$ together have $153$ vertex stars in absolute orientation. Table~\ref{tab:tone} gives, for flat cuts with six random $\gamma$ per value of $c$ and about $34\,000$ interior vertices each, the share of tiles with a non-Penrose vertex star at a corner (the \emph{ink}), the share of non-Penrose vertex stars, and the share of vertices whose $1$-map (the patch of tiles at edge distance at most $1$) is not a Penrose $1$-map. The latter is the energy used in Section~\ref{sec:anneal}; by Fernique and Lutfalla, a rhombus tiling all of whose $1$-maps are Penrose $1$-maps is a Penrose tiling~\cite{FL24}. Vertices with eight or more edges make up between $0.26\%$ ($c=0.1$) and $2.36\%$ ($c=0.3$); vertices with ten edges, the centres of stars of ten thin rhombi, up to $0.9\%$ at $c=\frac12$. None occurs at $c=0$.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$c$ & 0 & 0.05 & 0.1 & 0.2 & 0.3 & 0.5\\
+\midrule
+ink & 0 & 0.175 & 0.351 & 0.642 & 0.812 & 0.902\\
+star & 0 & 0.066 & 0.135 & 0.259 & 0.348 & 0.392\\
+1-map & 0 & 0.251 & 0.480 & 0.779 & 0.894 & 0.937\\
+\bottomrule
+\end{tabular}
+\caption{Shares of tiles with a non-Penrose vertex star at a corner (ink), of vertices with a non-Penrose vertex star, and of vertices with a non-Penrose $1$-map, in generalised Penrose tilings (computed).}
+\label{tab:tone}
+\end{table}
+
+\subsection{Painting}
+By Lemma~\ref{lem:near} the dual near $X$ is decided by the values of $c$ within a few edge lengths of $X$, and where $c$ is nearly constant it looks like the generalised Penrose tiling of the local $c$. An image with grey values $\eta\in[0,1]$ is therefore rendered by $c=C(\eta)$, where $C$ inverts the ink curve on $[0,0.45]$, on which it is increasing from $0$ to $0.898$ (Figure~\ref{fig:tone}). The image is smoothed with a Gaussian of width one edge length; for $c\in[0,0.45]$ the gradient then stays below $0.45/\sqrt{2\pi}=0.18$, well inside $\cP$, and Theorem~\ref{thm:pentagon} applies.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig/paint_tone.pdf}
+\caption{Shares of non-Penrose configurations in generalised Penrose tilings as functions of $c$ (computed). The ink curve is used as tone curve.}
+\label{fig:tone}
+\end{figure}
+
+\emph{Resolution.} Across a jump of $c$ from $0$ to $0.4$ smoothed with width $\sigma\le1$, the ink rises from $10\%$ to $90\%$ of its final value within about four edge lengths, the diameter of a vertex star (Figure~\ref{fig:limits}a); for $\sigma=3$ it follows the tone curve of the smoothed $c$. A painting is limited by this resolution, not by the gradient bound of Theorem~\ref{thm:pentagon}, which would admit jumps of $0.45$ over $0.7$ edge lengths.
+
+\emph{Texture.} For $c\le0.1$ the ink is not spread uniformly: about $40\%$ of it lies on whole lines of the pentagrid, inked over more than half of their length (computed: $8$, $25$ and $50$ of $492$ lines at $c=0.02$, $0.05$ and $0.1$). These are the lines whose phase $(n-\gamma_k)\tau\bmod1$ lies in one of three intervals, near $0.34$, $0.62$ and $0.84$, that widen with $c$. Light tones are thus drawn as a screen of straight lines in the five grid directions, switched on and off along their length by the local $c$.
+
+\emph{Examples.} Figure~\ref{fig:sphere} shows a test chart of $300\times210$ edge lengths ($77\,611$ tiles); Figure~\ref{fig:rosette} a rosette of $260\times260$ edge lengths ($83\,082$ tiles) with $\gamma_k=\frac15$ for all $k$, so that $P_0=0$, and a field $c$ invariant under the rotation $R$ by $72^\circ$ about the origin. Then $f_k(Rx)=f_{k-1}(x)$ for all $k$, and the tiling has the same five-fold symmetry exactly. If thin and fat rhombi are coloured by shape only, the image remains visible through seams along inked grid lines and through stars of ten thin rhombi, although the share of thin rhombi is the same in light and dark parts ($0.381$ and $0.384$ in a painted photograph).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig/fig_sphere.jpg}
+\caption{Test chart: a wedge of ten grey steps and a shaded sphere, rendered by $c=C(\eta)$. Tiles with a non-Penrose vertex star at a corner are dark (thin rhombi darker), others light. $300\times210$ edge lengths.}
+\label{fig:sphere}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig/fig_rosette.jpg}
+\caption{(a) A rosette with exact five-fold symmetry, $260\times260$ edge lengths. (b) Its centre, enlarged.}
+\label{fig:rosette}
+\end{figure*}
+
+\section{The index vortex}\label{sec:vortex}
+
+\subsection{Definition and monodromy}
+Let $w\in\Z\setminus\{0\}$ and replace $\delta$ by $\delta(x)=w\theta(x)/2\pi$, with $\theta$ the polar angle about the origin of the grid plane, defined on the plane cut along a ray. Going once around the origin, every $f_k$ grows by $w$: $w$ lines of each family end at the origin, the lift $K=\floor f$ jumps by $w\bb$ across the cut, and the vertices $\pi(K)$ are unaffected by the jump since $\pi(\bb)=0$. The offset sum $c=\sum_k\gamma_k+5\delta$ grows by $5w$ per turn. In the plane of the tiling, at distance $r$ from the image of the origin, $|\nabla c|=5w/(2\pi r)$, which lies in the inscribed disc of $\cP$ for $r>5\tau w/2\pi=1.288\,w$. There the arguments of Theorem~\ref{thm:pentagon}(a)--(c) apply locally: every crossing has the orientation of the flat grid and every vertex star closes up once.
+
+\begin{proposition}\label{prop:monodromy}
+Map each edge of the dual with vector $\pm\ee_k$ to $\pm\uu_k\in\Z^5$. Along every closed edge path that winds once counterclockwise around the core these vectors sum to $w\bb$. In a rhombus tiling of a simply connected region with edges $\pm\ee_k$ they sum to zero along every closed edge path. Consequently no rhombus tiling of the plane with these edges agrees with the vortex tiling outside a bounded set.
+\end{proposition}
+
+\begin{proof}
+The vectors $\pm\uu_k$ are the increments of the lift $K$ from mesh to mesh, and $K$, continued along the path, returns as $K+w\bb$. In a tiling of a simply connected region every closed edge path bounds a union of tiles, and the boundary of a single rhombus sums to $\uu_r+\uu_s-\uu_r-\uu_s=0$. A tiling of the plane that agreed with the vortex tiling outside a ball would contain a closed edge path outside the ball that winds around the core, with sum $w\bb\ne0$.
+\end{proof}
+
+For $w=1$ the smallest such path is the pentagon $\ee_0,\dots,\ee_4$ of edge $1$. In computed duals of radius $30$ to $100$ edge lengths (up to $38\,677$ tiles, crossings near the cut solved on both branches) every edge belongs to exactly two rhombi lying on opposite sides, except the five edges of a regular pentagon of edge $1$ around the core: the vortex is a rhombus tiling of the plane minus a pentagonal hole (Figure~\ref{fig:vortex}a).
+
+\subsection{Arms and symmetry}
+Around the core $c$ runs five times through each period, so the tiling passes five times between Penrose tilings ($c$ near an integer) and generalised Penrose tilings with many stars of thin rhombi ($c$ near a half-integer): five arms. The share of vertices with eight or more edges is $0$ at $c\bmod1\in\{0,0.9\}$ and $0.017$ to $0.025$ for $0.1\le c\bmod 1\le0.7$ (computed, $13\,911$ tiles at distance $4$ to $57$). Adding $\frac\kappa2\ln(r^2+a^2)$ to $\delta$, with $a=2$ grid units, winds the arms into logarithmic spirals and keeps the tiling valid for $\kappa$ up to $0.3$ at radius $100$ (Figure~\ref{fig:vortex}b).
+
+\begin{proposition}\label{prop:screw}
+Let the core be at the origin of the grid plane and $\gamma_k=\gamma_0-wk/5$. The rotation $X\mapsto P_0+R(X-P_0)$ by $72^\circ$ about $P_0=\sum_k\gamma_k\ee_k$ maps the vortex tiling onto itself, and it maps the vertex with lift $K$ to a vertex with index $\sum_kK_k+w$ (modulo the jumps $w\bb$ at the cut, which change the index by $5w$).
+\end{proposition}
+
+\begin{proof}
+Let $R$ also denote the rotation by $72^\circ$ about the origin of the grid plane. Then $Rx\cdot\ee_k=x\cdot\ee_{k-1}$ and $\delta(Rx)=\delta(x)+w/5$ up to the jump at the cut, so $f_k(Rx)=f_{k-1}(x)+\gamma_k-\gamma_{k-1}+w/5=f_{k-1}(x)$ for $k=1,\dots,4$ and $f_0(Rx)=f_4(x)+w$. The rotation maps the arrangement onto itself, family $k-1$ to family $k$, and the mesh with lift $K$ to the mesh with lift $K'$, $K'_k=K_{k-1}$ for $k\ge1$ and $K'_0=K_4+w$. Hence $\pi(K')=R\,\pi(K)+w\ee_0$ and $\sum K'_k=\sum K_k+w$. The map $X\mapsto RX+w\ee_0$ is the rotation by $72^\circ$ about the point $P$ with $(I-R)P=w\ee_0$, and $(I-R)P_0=-\frac w5\sum_kk(\ee_k-\ee_{k+1})=w\ee_0$.
+\end{proof}
+
+With $\gamma_0=0.1$ the duals for $w=1,\dots,5$ are rhombus tilings of the annulus $1.29w+1<r\le16$ about $P_0$ (computed), except $w=2$, for which $\gamma_k=0.1-2k/5$ makes the pentagrid degenerate, with missing and doubled tiles along a ray; with generic offsets $w=2$ gives a tiling as well.
+
+\subsection{Annealing}\label{sec:anneal}
+The vortex with $w=1$ and radius $60$ ($14\,177$ vertices) was relaxed by Metropolis dynamics with flips (exchanging the three rhombi of a hexagon around a vertex of degree three) and the energy equal to the number of vertices whose $1$-map is not a Penrose $1$-map. Lattice labels were taken modulo $\Z\bb$, so that both labels of a vertex at the cut agree; flips acted in the disc $r<55$, with the rim and the core $r<3$ frozen. Table~\ref{tab:anneal} lists the shares of defect vertices at $10<r<50$. Within $2\,000$ sweeps at $T=1.2$ each arm contracts into a narrow wall from the core to the rim, and the sectors between the walls become Penrose tilings (Figure~\ref{fig:vortex}c,d). About $3.4$ defect vertices per edge length of wall remain. The offset sum, continued along edges around the core at $20<r<40$, rises by $5$ in every state: almost linearly in the constructed vortex, and in five steps of one unit, one at each wall, after annealing. The relaxed index vortex is thus a point defect with five walls attached, each carrying a jump of $c$ by one unit; their number is fixed by the frozen rim and, by Proposition~\ref{prop:monodromy}, by every loop around the core.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+state & defect share\\
+\midrule
+constructed & 0.753\\
+$T=1.2$, $2\,000$ sweeps & 0.079\\
+$T=1.2$, $20\,000$ sweeps & 0.074\\
+$T=0.8$, $20\,000$ sweeps & 0.072\\
+$T=1.6$, $20\,000$ sweeps & 0.086\\
+star energy, $T=0.6$, $20\,000$ sweeps & 0.032\\
+\bottomrule
+\end{tabular}
+\caption{Annealing the index vortex: share of vertices with non-Penrose $1$-map (last row: non-Penrose vertex star) at $10<r<50$ (computed).}
+\label{tab:anneal}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig/fig_vortex.jpg}
+\caption{The index vortex, $w=1$, coloured as in Figure~\ref{fig:sphere}. (a) Radius $40$. (b) With the logarithmic term, $\kappa=0.08$, radius $80$. (c) Radius $52$ of the vortex used for annealing, as constructed. (d) The same after $20\,000$ sweeps at $T=1.2$.}
+\label{fig:vortex}
+\end{figure*}
+
+\section{Golden roofs}\label{sec:roof}
+
+\subsection{Faces and folds}
+Lift every vertex of a rhombus tiling with edges $\pm\ee_k$ to $(\pi(K),\lambda\sum_kK_k)\in\R^3$. Every edge $\pm\ee_k$ becomes $\pm\aaa_k$, $\aaa_k=(\ee_k,\lambda)$, and every rhombus a parallelogram spanned by two of the $\aaa_k$, whatever the signs of its edges. The faces over fat and over thin rhombi have acute angles with cosines $(\cos72^\circ+\lambda^2)/(1+\lambda^2)$ and $-(\cos144^\circ+\lambda^2)/(1+\lambda^2)$, which agree if and only if $\lambda^2=\frac14$. For $\lambda=\frac12$ the roof is the one Wieringa found while computing Penrose tilings with de Bruijn, and built in aluminium and brass in 1980~\cite{Wieringa}.
+
+\begin{proposition}\label{prop:golden}
+Let $\lambda=\frac12$.
+\begin{enumerate}
+\item[(a)] Every face is a golden rhombus with edge $\sqrt5/2$ and acute angle $\arctan2=63.43^\circ$. The unit vectors $\aaa_k/|\aaa_k|$ and $(0,0,1)$ are six five-fold axes of a regular icosahedron.
+\item[(b)] Every face is perpendicular to a two-fold axis of this icosahedron, hence parallel to a face of the rhombic triacontahedron; faces over fat rhombi are tilted by $31.72^\circ$, faces over thin rhombi by $58.28^\circ$.
+\item[(c)] At every edge shared by two faces the fold angle is $0$, $\pm36^\circ$, $\pm72^\circ$ or $\pm108^\circ$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) $|\aaa_k|^2=\frac54$ and $\aaa_j\cdot\aaa_k=\cos\frac{2\pi(j-k)}5+\frac14=\pm\frac{\sqrt5}4$ for $j\ne k$, while $(0,0,1)\cdot\aaa_k/|\aaa_k|=1/\sqrt5$. Six unit vectors with pairwise scalar products $\pm1/\sqrt5$ are six of the twelve vertices of a regular icosahedron, one from each antipodal pair. The acute angle $\arccos(1/\sqrt5)$ has $\tan\frac\alpha2=1/\tau$, so the diagonals are in the ratio $\tau$.
+(b) A face spanned by two five-fold axes lies in the plane of these axes, which contains two opposite edges of the icosahedron and is a mirror plane; mirror planes are perpendicular to two-fold axes, and the faces of the rhombic triacontahedron are perpendicular to the two-fold axes. The tilts follow from $\aaa_r\times\aaa_s$.
+(c) Both normals at an edge $\aaa_k$ are two-fold axes perpendicular to the five-fold axis $\aaa_k$; these five axes lie in one plane at angles $36^\circ$ apart. Enumerating the sixteen pairs of upward faces that can share an edge gives the listed values.
+\end{proof}
+
+Every roof of this kind is therefore assembled from one panel and at most seven types of hinge. The angle defect at a node, $360^\circ$ minus the sum of its face angles $63.43^\circ$ and $116.57^\circ$, takes on the Penrose roof the values $+10.30^\circ$ and $+63.43^\circ$ (three edges), $+53.13^\circ$ (four), $+42.83^\circ$ and $-63.43^\circ$ (five), $-20.61^\circ$ (six) and $-84.04^\circ$ (seven), one for each of the seven vertex types; the roof is pleated, not developable.
+
+\subsection{Large-scale shape}
+
+\begin{proposition}\label{prop:slope}
+In the tiling of Theorem~\ref{thm:pentagon}, the index of the vertex of the mesh containing $x$ satisfies $0\le c(X)-\sum_kK_k<5$, $X=\frac52x+P_0$. The roof $(\pi(K),\frac12\sum_kK_k)$ is therefore within height $\frac52$ of the surface $X\mapsto\frac12c(X)$, at horizontal distance less than $\tau$, and its large-scale slope in a direction $u$ is at most $\frac12h_\cP(u)$, $h_\cP$ the support function of $\cP$: at most $1/\tau^2=0.382$ ($20.9^\circ$) in the directions $\ee_k$ and $1/(2\tau)=0.309$ ($17.2^\circ$) in the directions $-\ee_k$.
+\end{proposition}
+
+\begin{proof}
+$\sum_kK_k=\sum_kf_k(x)-\sum_k\{f_k(x)\}=c(X)-\sum_k\{f_k(x)\}$ by~\eqref{eq:grid}, $\sum_k\gamma_k=0$ and $\sum_k\ee_k=0$. The rest follows from Lemma~\ref{lem:near} and Theorem~\ref{thm:pentagon}.
+\end{proof}
+
+A field $c$ that rises by several units gives a relief made of identical golden rhombi; in the plane the same tiling shows $c\bmod1$, with Penrose tilings along the contours of integer $c$. The steepest pentagonal pyramid is $c=c_0+\min_kg_k\cdot X$ with $g_k$ close to the vertices of $\cP$. With $g_k$ at $0.9$ times the vertices ($|\nabla c|=0.688$, slope $19.0^\circ$) and height $20$ edge lengths it has $28\,434$ tiles; its crossings lie up to eight grid units from those of the flat grid and were computed by homotopy, scaling the field through $t=\frac1m,\dots,1$ ($m=20$), which keeps $t\nabla c$ in $\cP$ (Figure~\ref{fig:pyramid}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig/fig_pyramid.jpg}
+\caption{The steepest pentagonal pyramid, $20$ edge lengths high, coloured by height in bands of one unit.}
+\label{fig:pyramid}
+\end{figure*}
+
+\subsection{Rhombohedra}
+A flip at a vertex of degree three exchanges the three faces of the roof on top of the golden rhombohedron spanned by the three $\aaa_k$ of its edges with the three faces underneath it. The rhombohedra are oblate for edges $\aaa_i,\aaa_{i+1},\aaa_{i+2}$, with volume $\det(\aaa_i,\aaa_{i+1},\aaa_{i+2})=\frac{\sqrt5}{2}\sin36^\circ=0.6572$, and prolate for $\aaa_i,\aaa_{i+1},\aaa_{i+3}$, with volume $\tau$ times as large. In the dual multigrid a flip reverses the orientation of one triangle formed by three lines, of the families of the three edges. The pyramid of height $10$ (Section~\ref{sec:sculpt}) and the flat Penrose roof with the same $\gamma$ come from tilings that differ only on a bounded set. Counting the triangles whose orientation differs between the two grids gives $4\,345$ oblate and $7\,020$ prolate rhombohedra, $869$ and $1\,404$ in each of the five orientations; their total volume, $10\,319.8379$, equals the volume between the two roofs computed from their faces (computed). This is consistent with a decomposition of the solid between the roofs into one golden rhombohedron for each reversed triangle.
+
+\subsection{Sculptures}\label{sec:sculpt}
+Table~\ref{tab:sculpt} describes three roofs that we exported as closed triangle meshes for printing. The Penrose disc is the roof of the tiling with $\gamma_k=\frac15$, five-fold symmetric about its centre. The pyramid is the steepest pentagonal pyramid of height $10$, cut along its base. The staircase is the vortex with $w=4$ and $\gamma_k=0.1-4k/5$, lifted so that labels agree on shared vertices across the annulus $6.16<r\le16$: by Proposition~\ref{prop:screw} it has a five-fold screw axis with a rise of $2$ per $72^\circ$, and three turns are stacked (Figure~\ref{fig:sculpt}). Node types are vertex configurations up to the rotations preserving $\{\pm\aaa_k\}$, a group $D_5$ of order $10$, and in brackets up to the group $D_{5d}$ of order $20$ that includes reflections.
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}lrlrcc@{}}
+\toprule
+roof & panels & hinges at $-108,\dots,108^\circ$ & nodes & types & angle defects\\
+\midrule
+Penrose disc, $R=24$ & 2\,240 & 125, 480, 1\,710, 0, 1\,305, 560, 205 & 2\,146 & 7 (7) & $-84.04^\circ$ to $63.43^\circ$\\
+pyramid, height 10 & 4\,550 & 145, 1\,140, 3\,450, 10, 2\,665, 1\,310, 240 & 4\,411 & 25 (19) & $-210.91^\circ$ to $63.43^\circ$\\
+staircase, $w=4$ & 2\,505 & 119, 704, 1\,632, 60, 1\,257, 703, 224 & 2\,195 & 22 (17) & $-147.48^\circ$ to $63.43^\circ$\\
+\bottomrule
+\end{tabular}
+\caption{Three golden-rhombus roofs (computed): numbers of panels, of hinges with fold angles $-108^\circ,-72^\circ,\dots,108^\circ$ in steps of $36^\circ$, of interior nodes and of node types (in brackets up to reflections), and the range of angle defects. The staircase has three turns.}
+\label{tab:sculpt}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{fig/fig_sculpt.jpg}
+\caption{(a) Three turns of the staircase over the index vortex with $w=4$. (b) The roof of the five-fold symmetric Penrose tiling. Faces tilted by $31.72^\circ$ light, by $58.28^\circ$ dark.}
+\label{fig:sculpt}
+\end{figure*}
+
+\section{Computations}\label{sec:code}
+The scripts are in the folder \texttt{code} of the repository that contains this paper and the accompanying website. \texttt{multigrid.py} computes the dual of a curved pentagrid by solving for every crossing with Newton's method from the crossing of the flat grid, optionally along a homotopy, and checks the orientation of every crossing and that every interior edge is shared by two rhombi on opposite sides; all tilings reported here pass both checks. \texttt{paint\_calib.py} computes Table~\ref{tab:tone}, \texttt{paint.py} renders images, \texttt{paint\_limits.py} and \texttt{paint\_lines.py} the resolution, the ramps and the texture, \texttt{vortex.py} and \texttt{vortex\_anneal.sh} (with the flip code \texttt{flipmc.c}) Section~\ref{sec:vortex}, and \texttt{sculpt.py} Section~\ref{sec:roof} including the mesh export. The website computes the same tilings in the browser.
+
+\section*{Authorship}
+
+{\sloppy For the record, since this may be of interest to later readers, human or otherwise: the first author is Claude Opus~5.5 (model string \texttt{claude-opus-5-5}), run in October and November 2026 at extra reasoning effort. The second author proposed the problem and guided the research and development. The paper has not been peer-reviewed. The computations can be reproduced with the Python and C programs that accompany it.\par}
+
+\begin{thebibliography}{99}
+\bibitem{deBruijn81} N.~G.~de Bruijn, Algebraic theory of Penrose's non-periodic tilings of the plane, Indag. Math. 43 (1981) 39--66.
+\bibitem{deBruijn86} N.~G.~de Bruijn, Dualization of multigrids, J. Phys. Colloques 47 (1986) C3-9--C3-18.
+\bibitem{GR86} F.~G\"ahler, J.~Rhyner, Equivalence of the generalised grid and projection methods for the construction of quasiperiodic tilings, J. Phys. A 19 (1986) 267--277.
+\bibitem{PK87} A.~Pavlovitch, M.~Kl\'eman, Generalised 2D Penrose tilings: structural properties, J. Phys. A 20 (1987) 687--702.
+\bibitem{BG13} M.~Baake, U.~Grimm, Aperiodic Order, Vol.~1: A Mathematical Invitation, Cambridge University Press, Cambridge, 2013.
+\bibitem{FL24} T.~Fernique, V.~Lutfalla, Geometrical Penrose tilings are characterized by their 1-atlas, Theoret. Comput. Sci. 1022 (2024) 114883.
+\bibitem{SLS86} J.~E.~S.~Socolar, T.~C.~Lubensky, P.~J.~Steinhardt, Phonons, phasons, and dislocations in quasicrystals, Phys. Rev. B 34 (1986) 3345--3360.
+\bibitem{Wieringa} R.~Wieringa, N.~G.~de Bruijn, Penrose Roof, aluminium and brass, $120\times80\times10$ cm (1980), Bridges 2025 Exhibition of Mathematical Art, \url{https://gallery.bridgesmathart.org/exhibitions/bridges-2025-exhibition-of-mathematical-art/n-g-dick-de-bruijn-rob-wieringa}.
+\end{thebibliography}
+
+\end{document}

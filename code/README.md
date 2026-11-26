@@ -1,0 +1,32 @@
+# Code
+
+Python 3 with numpy and matplotlib (Pillow for the web images); gcc for the flip simulation. Random seeds are
+fixed. Run the commands in this folder.
+
+| script | what it does |
+|---|---|
+| `multigrid.py` | dual of a pentagrid f_k(x) = x.e_k + gamma_k + h_k(x) by Newton's method from the flat crossings (optionally along a homotopy); validity check |
+| `atlas.py`, `penrose_atlas.pkl` | vertex masks, the 62 Penrose vertex stars and the Penrose 1-maps |
+| `gp_atlas.py` | vertex stars of the generalised Penrose tilings (`atlas0_masks.txt`, `atlas0_gp_masks.txt`) |
+| `paint_calib.py` | tone curves of the generalised Penrose tilings, `paint_calib.npz` (Table 1 of the paper) |
+| `paint.py` | painting with c: `python3 paint.py picture.png 240 both` renders an image file |
+| `paint_fig.py` | test chart, rosette and tone curve figures (`--check` runs the validity check) |
+| `paint_limits.py` | resolution, ramps and the pentagon of admissible gradients |
+| `paint_lines.py` | the inked grid lines at small c |
+| `paint_relief.py` | the dome and the steepest pentagonal pyramid |
+| `vortex.py` | the index vortex (`winding` w, logarithmic term kappa); `python3 vortex.py 100 0.3` checks one vortex |
+| `vortex_anneal.sh`, `vortex_anneal.py`, `vxa_runs.py`, `vortex_anneal_fig.py`, `vortex_anneal_large.py`, `flipmc.c`, `mcio.py`, `atlas_codes.txt` | annealing of the vortex by Metropolis flips (about 20 minutes on two cores) |
+| `sculpt.py` | golden-rhombus roofs: hinge statistics, node types, angle defects, rhombohedra, STL export and renders |
+| `export_roofs.py` | roof data for the website's 3D viewer (`../data/`) |
+| `make_web_images.py` | the website's images (`../img/`) |
+
+    python3 paint_calib.py 6        # paint_calib.npz (about a minute)
+    python3 paint_fig.py --check    # paint_tone, paint_sphere_*, paint_rosette_*
+    python3 paint_limits.py
+    python3 paint_relief.py --check
+    python3 -c "import vortex; vortex.figure()"
+    ./vortex_anneal.sh
+    python3 vortex_anneal_large.py
+    python3 sculpt.py               # sculpt_*.png/.pdf/.stl, hinge chart, rhombohedra
+    python3 export_roofs.py
+    python3 make_web_images.py

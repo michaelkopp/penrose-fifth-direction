@@ -1,0 +1,184 @@
+/* The fifth direction: Penrose tilings, painted, twisted and lifted into golden roofs. */
+
+@font-face { font-family: 'Pagella'; src: url('../fonts/texgyrepagella-regular.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Pagella'; src: url('../fonts/texgyrepagella-italic.woff') format('woff'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Pagella'; src: url('../fonts/texgyrepagella-bold.woff') format('woff'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Adventor'; src: url('../fonts/texgyreadventor-regular.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Adventor'; src: url('../fonts/texgyreadventor-bold.woff') format('woff'); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  --aluminium: #e6e9ee;   /* page */
+  --sheet: #f6f1e7;       /* paper of the tilings */
+  --ink: #18203a;         /* text */
+  --steel: #545d75;       /* secondary text */
+  --cobalt: #23408e;      /* controls, thin tiles */
+  --brass: #b0873a;       /* highlights */
+  --night: #1d2230;       /* the roof gallery, same as the sculpture renders */
+  --rule: #c5cad4;
+  --serif: 'Pagella', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: 'Adventor', 'Avant Garde', 'Century Gothic', 'Futura', sans-serif;
+  --measure: 35rem;
+  --wide: 66rem;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--aluminium); color: var(--ink);
+  font-family: var(--serif); font-size: 1.1875rem; line-height: 1.62;
+  font-feature-settings: 'kern', 'liga', 'onum';
+}
+img { max-width: 100%; display: block; }
+a { color: var(--cobalt); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- hero ---------- */
+.hero { position: relative; background: var(--sheet); border-bottom: 1px solid var(--rule); }
+.hero canvas { display: block; width: 100%; height: min(80vh, 46rem); }
+.hero h1 {
+  position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center;
+  font-family: var(--sans); font-weight: 700; font-size: clamp(3rem, 11vw, 10rem); letter-spacing: -0.02em;
+  line-height: 0.95; text-align: center; color: var(--ink); transition: opacity 0.6s;
+}
+.hero.painted h1 { opacity: 0; }
+.hero.motif h1, .hero.motif.painted h1 {
+  position: static; opacity: 1; font-size: clamp(2rem, 10.5vw, 2.7rem); padding: 1.1rem 1.25rem 1.3rem; display: block; text-align: left;
+  border-top: 1px solid var(--rule);
+}
+.hero .again {
+  position: absolute; right: 1rem; bottom: 0.9rem; font-family: var(--sans); font-size: 0.8rem;
+  background: rgba(246, 241, 231, 0.9); border: 1px solid var(--rule); color: var(--steel);
+  padding: 0.3rem 0.6rem; border-radius: 2px; cursor: pointer;
+}
+.hero .again:hover { color: var(--ink); border-color: var(--steel); }
+
+/* ---------- text column ---------- */
+main { padding: 0 1.25rem 4rem; }
+.lede, section > p, section > h2, section > h3, section > ul, section > ol, .col {
+  max-width: var(--measure); margin-left: auto; margin-right: auto;
+}
+.lede { margin-top: 3.2rem; font-size: 1.36rem; line-height: 1.55; }
+.byline { max-width: var(--measure); margin: 1.4rem auto 0; font-family: var(--sans); font-size: 0.86rem; color: var(--steel); line-height: 1.5; }
+.byline a { color: var(--steel); }
+section { padding-top: 4.5rem; }
+h2 {
+  font-family: var(--sans); font-weight: 700; font-size: clamp(1.9rem, 4.2vw, 2.7rem); letter-spacing: -0.015em;
+  line-height: 1.08; margin-top: 0; margin-bottom: 1.4rem;
+}
+h3 { font-family: var(--sans); font-weight: 700; font-size: 1.22rem; line-height: 1.25; margin: 2.6rem auto 0.8rem; }
+p { margin: 0 auto 1.05em; hyphens: auto; }
+em { font-style: italic; }
+.num { font-feature-settings: 'kern', 'lnum', 'tnum'; }
+.math { font-style: italic; white-space: nowrap; }
+
+/* ---------- figures and interactive panels ---------- */
+figure { margin: 2.2rem auto 2.4rem; max-width: var(--wide); }
+figure.text-width { max-width: var(--measure); }
+figure.narrow { max-width: 44rem; }
+figure img { width: 100%; height: auto; background: var(--sheet); }
+figure img.disc { background: transparent; }
+figcaption {
+  max-width: var(--measure); margin: 0.7rem auto 0; font-size: 0.95rem; line-height: 1.5; color: var(--steel);
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.pair.three { grid-template-columns: 1.5fr 1fr; }
+@media (max-width: 720px) { .pair, .pair.three { grid-template-columns: 1fr; } }
+
+.panel { background: var(--sheet); border: 1px solid var(--rule); }
+.panel canvas { display: block; width: 100%; touch-action: none; }
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; padding: 0.8rem 1rem 0.9rem;
+  border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 0.86rem; color: var(--steel);
+}
+.controls label { display: inline-flex; align-items: center; gap: 0.55rem; }
+.controls input[type=range] { width: 11rem; accent-color: var(--cobalt); }
+.controls .readout { color: var(--ink); font-feature-settings: 'tnum'; min-width: 3.2em; display: inline-block; }
+.controls .grow { flex: 1 1 auto; }
+.choice { display: inline-flex; border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+.choice button {
+  font: inherit; color: var(--steel); background: transparent; border: 0; padding: 0.32rem 0.75rem; cursor: pointer;
+}
+.choice button + button { border-left: 1px solid var(--rule); }
+.choice button[aria-pressed=true] { background: var(--cobalt); color: #fff; }
+.btn {
+  font: inherit; font-family: var(--sans); font-size: 0.86rem; color: var(--cobalt); background: transparent;
+  border: 1px solid var(--cobalt); border-radius: 2px; padding: 0.32rem 0.8rem; cursor: pointer; text-decoration: none;
+  display: inline-block; line-height: 1.4;
+}
+.btn:hover { background: var(--cobalt); color: #fff; }
+.btn[disabled] { opacity: 0.4; pointer-events: none; }
+.status { font-family: var(--sans); font-size: 0.86rem; color: var(--steel); }
+.status strong { color: var(--ink); font-weight: 700; }
+
+/* 1D cut and project */
+.seq { font-family: var(--sans); font-size: 0.86rem; letter-spacing: 0.04em; color: var(--ink); word-break: break-all; padding: 0 1rem 0.9rem; }
+.seq b { color: var(--cobalt); font-weight: 700; }
+.seq i { color: var(--brass); font-style: normal; font-weight: 700; }
+
+/* pentagrid and tiling side by side */
+.duo { display: grid; grid-template-columns: 1fr 1fr; }
+.duo > div + div { border-left: 1px solid var(--rule); }
+.duo .tag { font-family: var(--sans); font-size: 0.8rem; color: var(--steel); padding: 0.6rem 1rem 0; }
+@media (max-width: 720px) { .duo { grid-template-columns: 1fr; } .duo > div + div { border-left: 0; border-top: 1px solid var(--rule); } }
+
+/* tone ladder */
+.ladder { display: grid; grid-template-columns: repeat(10, 1fr); gap: 0; }
+.ladder figure { margin: 0; }
+.ladder canvas { width: 100%; aspect-ratio: 1; display: block; }
+.ladder .lab { font-family: var(--sans); font-size: 0.72rem; color: var(--steel); text-align: center; padding: 0.35rem 0 0.5rem; font-feature-settings: 'tnum'; }
+@media (max-width: 720px) { .ladder { grid-template-columns: repeat(5, 1fr); } }
+
+/* gradient pentagon */
+.limit { display: grid; grid-template-columns: minmax(13rem, 1fr) 2.2fr; }
+.limit > div + div { border-left: 1px solid var(--rule); }
+@media (max-width: 720px) { .limit { grid-template-columns: 1fr; } .limit > div + div { border-left: 0; border-top: 1px solid var(--rule); } }
+
+/* painter */
+.painter .drop { position: relative; min-height: 18rem; display: flex; align-items: center; justify-content: center; }
+.painter .drop.over { outline: 3px dashed var(--brass); outline-offset: -10px; }
+.painter .hint {
+  position: absolute; inset: auto 0 0 0; text-align: center; font-family: var(--sans); font-size: 0.8rem; color: var(--steel);
+  padding: 0.5rem; pointer-events: none;
+}
+.painter canvas { max-width: 100%; }
+.painter input[type=text] {
+  font: inherit; font-family: var(--sans); font-size: 0.9rem; padding: 0.3rem 0.5rem; border: 1px solid var(--rule);
+  border-radius: 2px; width: 12rem; color: var(--ink); background: #fff;
+}
+.painter input[type=file] { display: none; }
+
+/* ---------- the roof gallery ---------- */
+.gallery { background: var(--night); color: #dde2ea; margin: 4.5rem -1.25rem 0; padding: 4.5rem 1.25rem 4.5rem; }
+.gallery h2, .gallery h3 { color: #f1efe9; }
+.gallery figcaption, .gallery .byline { color: #a8b0c0; }
+.gallery a { color: #e0bd73; }
+.gallery figure img { background: var(--night); }
+.gallery .panel { background: #161a26; border-color: #343b4f; }
+.gallery .controls { border-color: #343b4f; color: #a8b0c0; }
+.gallery .controls .readout, .gallery .status strong { color: #f1efe9; }
+.gallery .status { color: #a8b0c0; }
+.gallery .choice { border-color: #4a5268; }
+.gallery .choice button { color: #c0c7d4; }
+.gallery .choice button + button { border-color: #4a5268; }
+.gallery .choice button[aria-pressed=true] { background: #b0873a; color: #161a26; }
+.gallery .btn { color: #e0bd73; border-color: #b0873a; }
+.gallery .btn:hover { background: #b0873a; color: #161a26; }
+.gallery .controls input[type=range] { accent-color: #c9a35a; }
+.gallery section { padding-top: 0; }
+.downloads { display: flex; flex-wrap: wrap; gap: 0.6rem; max-width: var(--measure); margin: 1.2rem auto 0; }
+
+/* ---------- end matter ---------- */
+.end { max-width: var(--measure); margin: 0 auto; }
+.refs { font-size: 0.95rem; line-height: 1.5; padding-left: 1.2rem; }
+.refs li { margin-bottom: 0.45rem; }
+footer { font-family: var(--sans); font-size: 0.8rem; color: var(--steel); text-align: center; padding: 2rem 1rem 3rem; }
+
+@media (max-width: 560px) {
+  .hero canvas { height: 50vh; }
+  body { font-size: 1.08rem; }
+  .lede { font-size: 1.2rem; }
+  .controls input[type=range] { width: 8.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hero h1 { transition: none; } }
