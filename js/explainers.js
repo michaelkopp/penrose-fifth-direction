@@ -105,3 +105,22 @@ export function initCutProject() {
   window.addEventListener('resize', render);
   render();
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// The original picture over the painted tiling, with a divider that can be dragged.
+export function initCompare() {
+  const box = document.getElementById('cmp'), top = document.getElementById('cmp-top');
+  const handle = document.getElementById('cmp-handle'), range = document.getElementById('cmp-range');
+  const set = v => {
+    v = Math.max(0, Math.min(100, v));
+    top.style.clipPath = `inset(0 ${100 - v}% 0 0)`; handle.style.left = v + '%'; range.value = v;
+  };
+  let drag = false;
+  const at = ev => { const r = box.getBoundingClientRect(); set(100 * (ev.clientX - r.left) / r.width); };
+  box.addEventListener('pointerdown', ev => { drag = true; box.setPointerCapture(ev.pointerId); at(ev); });
+  box.addEventListener('pointermove', ev => { if (drag) at(ev); });
+  box.addEventListener('pointerup', () => { drag = false; });
+  box.addEventListener('pointercancel', () => { drag = false; });
+  range.addEventListener('input', () => set(+range.value));
+  set(+range.value);
+}

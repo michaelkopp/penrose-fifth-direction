@@ -45,6 +45,19 @@ export function initPainter() {
   const invert = document.getElementById('pt-invert');
   const sampleBtns = [...document.querySelectorAll('#pt-sample button')], styleBtns = [...document.querySelectorAll('#pt-style button')];
   let source = { kind: 'sample', name: 'sphere' }, style = 'ink', result = null, busy = 0;
+  // drawing: a white sketch on which the strokes are drawn in black, grey or white
+  const SK_W = 1200, SK_H = 800;
+  const panel = document.getElementById('painter'), drawBtn = document.getElementById('pt-draw');
+  const drawBar = document.getElementById('pt-drawbar');
+  const penBtns = [...document.querySelectorAll('#pt-pen button')], brushBtns = [...document.querySelectorAll('#pt-brush button')];
+  const PEN = { black: ['#000', 'rgba(18, 26, 48, 0.6)'], grey: ['#808080', 'rgba(18, 26, 48, 0.3)'], eraser: ['#fff', 'rgba(246, 241, 231, 0.85)'] };
+  let sketch = null, pen = 'black', brush = 8, stroke = null;
+  function clearSketch() {
+    const g = sketch.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, SK_W, SK_H);
+  }
+  function setDrawing(on) {
+    panel.classList.toggle('drawing', on); drawBar.hidden = !on; drawBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 
   // grey values on a grid of nx x ny samples, rows upwards; returns {grey, nx, ny}
   function greyGrid(nx, ny) {
@@ -59,7 +72,8 @@ export function initPainter() {
     const off = document.createElement('canvas'); off.width = nx; off.height = ny;
     const g = off.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, nx, ny);
-    if (source.kind === 'image') {
+    if (source.kind === 'sketch') g.drawImage(sketch, 0, 0, nx, ny);
+    else if (source.kind === 'image') {
       // keep the proportions; crop the middle of very tall images
       const iw = source.img.naturalWidth, ih = source.img.naturalHeight, a = (ny - 1) / (nx - 1);
       const sh = Math.min(ih, iw * a), sy = (ih - sh) / 2;
@@ -81,6 +95,7 @@ export function initPainter() {
   function aspect() {
     if (source.kind === 'sample') return SAMPLES[source.name][1];
     if (source.kind === 'image') return Math.min(1.5, source.img.naturalHeight / source.img.naturalWidth);
+    if (source.kind === 'sketch') return SK_H / SK_W;
     return source.aspect;
   }
 
@@ -146,14 +161,14 @@ export function initPainter() {
   }
 
   function setSample(name) {
-    source = { kind: 'sample', name };
+    source = { kind: 'sample', name }; setDrawing(false);
     sampleBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === name ? 'true' : 'false'));
     run();
   }
   function setImage(file) {
     if (!file || !file.type.startsWith('image/')) { status.textContent = 'That file is not an image. Choose a PNG, JPEG or similar.'; return; }
     const img = new Image();
-    img.onload = () => { source = { kind: 'image', img }; sampleBtns.forEach(b => b.setAttribute('aria-pressed', 'false')); run(); };
+    img.onload = () => { source = { kind: 'image', img }; setDrawing(false); sampleBtns.forEach(b => b.setAttribute('aria-pressed', 'false')); run(); };
     img.onerror = () => { status.textContent = 'The image could not be read. Try a PNG or JPEG file.'; };
     img.src = URL.createObjectURL(file);
   }
@@ -164,10 +179,44 @@ export function initPainter() {
     for (const wd of words) { if ((cur + ' ' + wd).trim().length > 12 && cur) { lines.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); }
     if (cur) lines.push(cur);
     const longest = Math.max(...lines.map(l => l.length));
+    setDrawing(false);
     source = { kind: 'text', lines, aspect: Math.min(1.2, Math.max(0.3, lines.length * 1.25 / (0.62 * longest + 1))) };
     sampleBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
     run();
   }
+
+  drawBtn.addEventListener('click', () => {
+    if (!sketch) { sketch = document.createElement('canvas'); sketch.width = SK_W; sketch.height = SK_H; clearSketch(); }
+    source = { kind: 'sketch' };
+    sampleBtns.forEach(b => b.setAttribute('aria-pressed', 'false'));
+    setDrawing(true); run();
+  });
+  document.getElementById('pt-clear').addEventListener('click', () => { if (sketch) { clearSketch(); run(); } });
+  penBtns.forEach(b => b.addEventListener('click', () => { pen = b.dataset.v; penBtns.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); }));
+  brushBtns.forEach(b => b.addEventListener('click', () => { brush = +b.dataset.v; brushBtns.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); }));
+  const toSketch = ev => {
+    const r = canvas.getBoundingClientRect();
+    return [(ev.clientX - r.left) / r.width * SK_W, (ev.clientY - r.top) / r.height * SK_H, ev.clientX - r.left, ev.clientY - r.top, r.width];
+  };
+  function segment(a, b) {
+    const g = sketch.getContext('2d');
+    g.strokeStyle = PEN[pen][0]; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = brush * SK_W / result.width;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0] + 0.01, b[1]); g.stroke();
+    const c = canvas.getContext('2d');                    // preview on the painting, in CSS pixels
+    c.strokeStyle = PEN[pen][1]; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = brush * b[4] / result.width;
+    c.beginPath(); c.moveTo(a[2], a[3]); c.lineTo(b[2] + 0.01, b[3]); c.stroke();
+  }
+  canvas.addEventListener('pointerdown', ev => {
+    if (source.kind !== 'sketch' || !result) return;
+    ev.preventDefault(); canvas.setPointerCapture(ev.pointerId);
+    stroke = toSketch(ev); segment(stroke, stroke);
+  });
+  canvas.addEventListener('pointermove', ev => {
+    if (!stroke) return;
+    const p = toSketch(ev); segment(stroke, p); stroke = p;
+  });
+  const end = () => { if (stroke) { stroke = null; run(); } };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 
   sampleBtns.forEach(b => b.addEventListener('click', () => setSample(b.dataset.v)));
   styleBtns.forEach(b => b.addEventListener('click', () => {

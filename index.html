@@ -103,8 +103,14 @@
 <p>So a picture can be painted. Read the grey value at each point, look up the <em>c</em> that gives that darkness, and build the tiling. The result is one continuous tiling, with the same two tiles everywhere and every edge in place. The picture is in the arrangement of the tiles, and nowhere else.</p>
 
 <figure>
-  <img src="img/sphere_ink.webp" width="2000" height="1400" loading="lazy" alt="A tiling showing a grey wedge of ten steps and a shaded sphere, drawn by the arrangement of its tiles.">
-  <figcaption>A test chart: a wedge of ten grey steps and a sphere lit from the upper left. The tiling is 300 tile edges wide and has 77&nbsp;611 tiles.</figcaption>
+  <div class="compare" id="cmp">
+    <img src="img/sphere_ink.webp" width="2000" height="1400" loading="lazy" alt="A tiling showing a grey wedge of ten steps and a shaded sphere, drawn by the arrangement of its tiles.">
+    <div class="cmp-top" id="cmp-top"><img src="img/sphere_original.webp" width="2000" height="1400" loading="lazy" alt="The original picture: a wedge of ten grey steps and a sphere lit from the upper left."></div>
+    <div class="cmp-handle" id="cmp-handle" aria-hidden="true"></div>
+    <span class="cmp-lab left" aria-hidden="true">original</span><span class="cmp-lab right" aria-hidden="true">tiling</span>
+  </div>
+  <div class="panel cmp-bar"><div class="controls"><label>original <input type="range" id="cmp-range" min="0" max="100" step="0.5" value="50" aria-label="Divider between the original and the tiling"> tiling</label></div></div>
+  <figcaption>A test chart: a wedge of ten grey steps and a sphere lit from the upper left. Drag the divider to compare the original with the tiling that paints it, 300 tile edges wide, with 77&nbsp;611 tiles.</figcaption>
 </figure>
 
 <p>Light greys come out as straight hatching. At small <em>c</em> whole rows of the pentagrid switch to the new arrangement along their length, so a pale tone is drawn as a screen of lines in five directions, much like an engraving. Darker tones become a dense mixture, and the darkest a field of stars in which a few patches of Penrose tiling remain white.</p>
@@ -141,7 +147,7 @@
 <p>A picture never comes near this limit: it needs <em>c</em> only between 0 and 0.45, spread over a few tiles. What limits a painting is the size of the tiles. A tone needs a patch about four tiles wide to show.</p>
 
 <h3>Paint your own picture</h3>
-<p>Drop an image onto the panel, choose one of the samples, or type a few words. The picture is painted in your browser; nothing is uploaded. Dark parts of the image become dark parts of the tiling.</p>
+<p>Drop an image onto the panel, choose one of the samples, type a few words, or draw. The picture is painted in your browser; nothing is uploaded. Dark parts of the image become dark parts of the tiling.</p>
 
 <figure>
   <div class="panel painter" id="painter">
@@ -154,8 +160,23 @@
         <button type="button" data-v="rosette">rosette</button>
         <button type="button" data-v="moon">moon</button>
       </span>
-      <span><label class="btn" for="pt-file">Choose an image</label><input type="file" id="pt-file" accept="image/*"> or drop one onto the picture</span>
+      <span><label class="btn" for="pt-file">Choose an image</label><input type="file" id="pt-file" accept="image/*"></span>
+      <button class="btn" type="button" id="pt-draw" aria-pressed="false">Draw</button>
       <label>words <input type="text" id="pt-text" placeholder="Type, then press Enter" maxlength="40"></label>
+    </div>
+    <div class="controls" id="pt-drawbar" hidden>
+      <span class="choice" id="pt-pen" role="group" aria-label="Pen">
+        <button type="button" data-v="black" aria-pressed="true">black</button>
+        <button type="button" data-v="grey">grey</button>
+        <button type="button" data-v="eraser">eraser</button>
+      </span>
+      <span class="choice" id="pt-brush" role="group" aria-label="Brush width">
+        <button type="button" data-v="4">thin</button>
+        <button type="button" data-v="8" aria-pressed="true">medium</button>
+        <button type="button" data-v="16">wide</button>
+      </span>
+      <button class="btn" type="button" id="pt-clear">Clear</button>
+      <span class="status grow">Draw on the picture with the mouse or a finger; the tiles follow when you lift it.</span>
     </div>
     <div class="controls">
       <span class="choice" id="pt-style" role="group" aria-label="Colouring">

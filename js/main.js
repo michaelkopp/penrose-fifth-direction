@@ -1,5 +1,5 @@
 import { initHero } from './hero.js';
-import { initTwoTiles, initCutProject } from './explainers.js';
+import { initTwoTiles, initCutProject, initCompare } from './explainers.js';
 import { initPentagrid } from './pentagrid.js';
 import { initFifth, initLadder, initLimit } from './fifth.js';
 import { initPainter } from './painter.js';
@@ -7,7 +7,7 @@ import { initRoof } from './roof3d.js';
 
 // Start each interactive piece when it comes near the screen.
 const lazy = [
-  ['two-tiles', initTwoTiles], ['cp-canvas', initCutProject], ['pg-grid', initPentagrid], ['fd-canvas', initFifth],
+  ['two-tiles', initTwoTiles], ['cp-canvas', initCutProject], ['cmp', initCompare], ['pg-grid', initPentagrid], ['fd-canvas', initFifth],
   ['ladder', initLadder], ['lim-pent', initLimit], ['pt-canvas', initPainter], ['roof-canvas', initRoof],
 ];
 function start(fn, id) {
