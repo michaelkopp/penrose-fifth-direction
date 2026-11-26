@@ -18,7 +18,8 @@ fixed. Run the commands in this folder.
 | `vortex_anneal.sh`, `vortex_anneal.py`, `vxa_runs.py`, `vortex_anneal_fig.py`, `vortex_anneal_large.py`, `flipmc.c`, `mcio.py`, `atlas_codes.txt` | annealing of the vortex by Metropolis flips (about 20 minutes on two cores) |
 | `sculpt.py` | golden-rhombus roofs: hinge statistics, node types, angle defects, rhombohedra, STL export and renders |
 | `export_roofs.py` | roof data for the website's 3D viewer (`../data/`) |
-| `make_web_images.py` | the website's images (`../img/`) |
+| `render_roofs.py`, `render_roofs.html` | pictures of the pyramid, the staircase and the disc drawn by the website's 3D viewer in headless Chrome (needs playwright) |
+| `make_web_images.py` | the website's other images (`../img/`) |
 
     python3 paint_calib.py 6        # paint_calib.npz (about a minute)
     python3 paint_fig.py --check    # paint_tone, paint_sphere_*, paint_rosette_*
@@ -29,4 +30,5 @@ fixed. Run the commands in this folder.
     python3 vortex_anneal_large.py
     python3 sculpt.py               # sculpt_*.png/.pdf/.stl, hinge chart, rhombohedra
     python3 export_roofs.py
+    python3 render_roofs.py         # relief_pyramid, sculpt_staircase, fig_pyramid, fig_sculpt
     python3 make_web_images.py

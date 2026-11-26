@@ -43,7 +43,8 @@ def render_roof(F, fn, az=-62.0, el=24.0, light=(-0.45, 0.35, 0.82), width=14.0,
     a, e = np.radians(az), np.radians(el)
     right = np.array([np.cos(a), np.sin(a), 0.0])
     view = np.array([-np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)])   # towards the viewer
-    up = np.cross(right, view)
+    up = np.cross(right, view)                               # points upwards (positive z)
+    right = np.cross(up, view)                               # so that (right, up, view) is right-handed
     n = np.cross(F[:, 1] - F[:, 0], F[:, 3] - F[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None]
     n *= np.sign(n[:, 2])[:, None]                           # upward normals
     L = np.asarray(light) / np.linalg.norm(light)

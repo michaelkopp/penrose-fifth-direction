@@ -188,6 +188,8 @@ figcaption {
 .gallery .btn:hover { background: #b0873a; color: #161a26; }
 .gallery .controls input[type=range] { accent-color: #c9a35a; }
 .gallery section { padding-top: 0; }
+.roofwrap { position: relative; }
+#roof-overlay { position: absolute; left: 0; top: 0; pointer-events: none; }
 .downloads { display: flex; flex-wrap: wrap; gap: 0.6rem; max-width: var(--measure); margin: 1.2rem auto 0; }
 
 /* ---------- end matter ---------- */

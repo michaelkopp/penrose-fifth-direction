@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>roof renders</title>
+<style>body { margin: 0; background: #161a26; } .panel { width: 1400px; } canvas { display: block; width: 100%; }</style>
+</head><body>
+<!-- Used by render_roofs.py: the website's 3D viewer (../js/roof3d.js) showing one roof, for still pictures. -->
+<div class="panel"><canvas id="roof-canvas"></canvas>
+<span id="roof-model"><button data-v="disc">disc</button><button data-v="pyramid">pyramid</button><button data-v="staircase">staircase</button></span>
+<input type="range" id="roof-lift" min="0" max="0.5" step="0.01" value="0.5"><span id="roof-lift-v"></span>
+<input type="range" id="roof-sun" min="0" max="360" step="1" value="255"><span id="roof-status"></span></div>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const data = await (await fetch(q.get('d'))).json();
+window.ROOF_DATA = { disc: data, pyramid: data, staircase: data };
+const { initRoof } = await import('../js/roof3d.js');
+initRoof();
+const m = q.get('m') || 'disc';
+if (m !== 'disc') document.querySelector(`#roof-model button[data-v="${m}"]`).click();
+</script>
+</body></html>

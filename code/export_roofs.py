@@ -1,6 +1,7 @@
 """Roof data for the 3D viewer of the website: for every tile its base lattice point and its two edge directions."""
-import os, numpy as np, json, time, sys
+import os, numpy as np, json, time
 from sculpt import penrose_disc, pyramid, helicoid, E
+
 
 def enc(t):
     out = []
@@ -14,16 +15,22 @@ def enc(t):
         out.append([int(x) for x in b] + [r, s])
     return out
 
-t0 = time.time()
-D = penrose_disc(24.0); print('disc', len(D['tiles']), time.time() - t0)
-H = helicoid(R=16.0, turns=3, winding=4); print('helicoid', len(H['tiles']), time.time() - t0)
-P = pyramid(20.0); print('pyramid', len(P['tiles']), time.time() - t0)
-for name, X, extra in (('disc', D, {}), ('staircase', H, {}), ('pyramid', P, {})):
-    tiles = enc(X['tiles'])
+
+def enc_roof(X):
+    """name, centring offset and encoded tiles of a roof from sculpt.py"""
     F = np.asarray(X['F'])
     K = np.asarray(X['tiles'], float)
-    shift = (K @ np.concatenate([E, 0.5*np.ones((5,1))], 1)) - F   # centring offset
+    shift = (K @ np.concatenate([E, 0.5 * np.ones((5, 1))], 1)) - F   # centring offset
     off = shift.reshape(-1, 3).mean(0)
-    json.dump(dict(name=X['name'], offset=[round(float(v), 6) for v in off], tiles=tiles),
-              open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'roof_%s.json' % name), 'w'), separators=(',', ':'))
-    print(name, len(tiles), off)
+    return dict(name=X['name'], offset=[round(float(v), 6) for v in off], tiles=enc(X['tiles']))
+
+
+if __name__ == '__main__':
+    t0 = time.time()
+    D = penrose_disc(24.0); print('disc', len(D['tiles']), time.time() - t0)
+    H = helicoid(R=16.0, turns=3, winding=4); print('helicoid', len(H['tiles']), time.time() - t0)
+    P = pyramid(20.0); print('pyramid', len(P['tiles']), time.time() - t0)
+    for name, X in (('disc', D), ('staircase', H), ('pyramid', P)):
+        R = enc_roof(X)
+        json.dump(R, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'roof_%s.json' % name), 'w'), separators=(',', ':'))
+        print(name, len(R['tiles']), R['offset'])

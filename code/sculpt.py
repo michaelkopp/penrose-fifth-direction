@@ -320,7 +320,8 @@ def render(mesh, fn, az=-62.0, el=30.0, light=(-0.4, 0.3, 0.85), width=12.0, lw=
     a, e = np.radians(az), np.radians(el)
     right = np.array([np.cos(a), np.sin(a), 0.0])
     view = np.array([-np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)])
-    up = np.cross(right, view)
+    up = np.cross(right, view)                               # points upwards (positive z)
+    right = np.cross(up, view)                               # so that (right, up, view) is right-handed
     n = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]); n /= np.linalg.norm(n, axis=1)[:, None]
     vis = n @ view > 1e-9
     F, kind, n = F[vis], kind[vis], n[vis]

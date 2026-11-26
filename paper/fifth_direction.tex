@@ -314,7 +314,7 @@ A field $c$ that rises by several units gives a relief made of identical golden 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.9\textwidth]{fig/fig_pyramid.jpg}
-\caption{The steepest pentagonal pyramid, $20$ edge lengths high, coloured by height in bands of one unit.}
+\caption{The steepest pentagonal pyramid, $20$ edge lengths high ($16\,775$ faces), cut along its base pentagon, in perspective. It is lit by a distant light source $32^\circ$ above the horizon, with cast shadows, and by diffuse light from the sky attenuated by ambient occlusion. Faces tilted by $31.72^\circ$ are bluish grey and faces tilted by $58.28^\circ$ beige; both colours have the same luminance.}
 \label{fig:pyramid}
 \end{figure*}
 
@@ -342,12 +342,12 @@ staircase, $w=4$ & 2\,505 & 119, 704, 1\,632, 60, 1\,257, 703, 224 & 2\,195 & 22
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.9\textwidth]{fig/fig_sculpt.jpg}
-\caption{(a) Three turns of the staircase over the index vortex with $w=4$. (b) The roof of the five-fold symmetric Penrose tiling. Faces tilted by $31.72^\circ$ light, by $58.28^\circ$ dark.}
+\caption{(a) Three turns of the staircase over the index vortex with $w=4$. (b) The roof of the five-fold symmetric Penrose tiling. Colours and lighting as in Figure~\ref{fig:pyramid}.}
 \label{fig:sculpt}
 \end{figure*}
 
 \section{Computations}\label{sec:code}
-The scripts are in the folder \texttt{code} of the repository that contains this paper and the accompanying website. \texttt{multigrid.py} computes the dual of a curved pentagrid by solving for every crossing with Newton's method from the crossing of the flat grid, optionally along a homotopy, and checks the orientation of every crossing and that every interior edge is shared by two rhombi on opposite sides; all tilings reported here pass both checks. \texttt{paint\_calib.py} computes Table~\ref{tab:tone}, \texttt{paint.py} renders images, \texttt{paint\_limits.py} and \texttt{paint\_lines.py} the resolution, the ramps and the texture, \texttt{vortex.py} and \texttt{vortex\_anneal.sh} (with the flip code \texttt{flipmc.c}) Section~\ref{sec:vortex}, and \texttt{sculpt.py} Section~\ref{sec:roof} including the mesh export. The website computes the same tilings in the browser.
+The scripts are in the folder \texttt{code} of the repository that contains this paper and the accompanying website. \texttt{multigrid.py} computes the dual of a curved pentagrid by solving for every crossing with Newton's method from the crossing of the flat grid, optionally along a homotopy, and checks the orientation of every crossing and that every interior edge is shared by two rhombi on opposite sides; all tilings reported here pass both checks. \texttt{paint\_calib.py} computes Table~\ref{tab:tone}, \texttt{paint.py} renders images, \texttt{paint\_limits.py} and \texttt{paint\_lines.py} the resolution, the ramps and the texture, \texttt{vortex.py} and \texttt{vortex\_anneal.sh} (with the flip code \texttt{flipmc.c}) Section~\ref{sec:vortex}, and \texttt{sculpt.py} Section~\ref{sec:roof} including the mesh export; \texttt{render\_roofs.py} draws Figures~\ref{fig:pyramid} and~\ref{fig:sculpt} with the three-dimensional viewer of the website. The website computes the same tilings in the browser.
 
 \section*{Authorship}
 

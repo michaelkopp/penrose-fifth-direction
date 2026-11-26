@@ -160,19 +160,8 @@ def plain_rosette():
     print('rosette_plain', sel.sum(), flush=True)
 
 
-def convert():
-    for src, name, w in (('paint_relief_pyramid_top.png', 'relief_pyramid', 1800),
-                         ('sculpt_staircase.png', 'sculpt_staircase', 1400)):
-        im = Image.open(os.path.join(HERE, src)).convert('RGB')
-        if im.width > w:
-            im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
-        im.save(os.path.join(OUT, name + '.webp'), quality=86, method=6)
-        print(name, im.size, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'kB')
-
-
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['convert', 'paintings', 'rosette', 'transparent', 'vortex', 'anneal']
-    if 'convert' in what: convert()
+    what = sys.argv[1:] or ['paintings', 'rosette', 'transparent', 'vortex', 'anneal']
     if 'paintings' in what: paintings()
     if 'plainrosette' in what: plain_rosette()
     if 'rosette' in what: rosette_detail()
