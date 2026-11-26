@@ -33,7 +33,7 @@ async def shoot(port, shots):
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         for data, model, out in shots:
-            pg = await b.new_page(viewport={'width': 1400, 'height': 700}, device_scale_factor=2)
+            pg = await b.new_page(viewport={'width': 2200, 'height': 1200}, device_scale_factor=2)
             await pg.goto(f'http://127.0.0.1:{port}/code/render_roofs.html?d={data}&m={model}', wait_until='networkidle')
             await pg.wait_for_function("/panels/.test(document.getElementById('roof-status').innerText)", timeout=120000)
             await pg.wait_for_timeout(1500)
@@ -61,7 +61,7 @@ def sculpt_figure(a, b, fn):
     for k, (im, x0, w, lab) in enumerate(((a, 0, wa / (wa + wb), '(a)'), (b, wa / (wa + wb), wb / (wa + wb), '(b)'))):
         ax = fig.add_axes([x0 + 0.005, 0, w - 0.01, h]); ax.imshow(im); ax.axis('off')
         fig.text(x0 + 0.005, h + 0.005, lab, fontsize=11, family='serif', va='bottom')
-    fig.savefig(fn, dpi=200, pil_kwargs={'quality': 90}); plt.close(fig)
+    fig.savefig(fn, dpi=300, pil_kwargs={'quality': 90}); plt.close(fig)
 
 
 if __name__ == '__main__':

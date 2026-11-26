@@ -297,9 +297,11 @@ export function initRoof() {
         float tw = 2.0 * max(Lb.y, Lb.w) * texel;                     // one texel of the shadow map, in roof units
         vec3 q = vp + n * 1.5 * tw;
         float tn = sqrt(max(1.0 - cosi * cosi, 0.0)) / max(cosi, 0.15);
-        float d = 0.5 - 0.5 * (dot(q, S) - Ls.x) / Ls.y - (0.5 + 2.0 * tn) * tw * 0.5 / Ls.y;
-        vec2 st = vec2((dot(q, Su) - Lb.x) / Lb.y, (dot(q, Sw) - Lb.z) / Lb.w) * 0.5 + 0.5, h = vec2(0.5 * texel);
-        return 0.25 * (pcf(st - h, d) + pcf(st + h, d) + pcf(st + vec2(h.x, -h.y), d) + pcf(st + vec2(-h.x, h.y), d));
+        float d = 0.5 - 0.5 * (dot(q, S) - Ls.x) / Ls.y - (0.5 + 2.5 * tn) * tw * 0.5 / Ls.y;
+        vec2 st = vec2((dot(q, Su) - Lb.x) / Lb.y, (dot(q, Sw) - Lb.z) / Lb.w) * 0.5 + 0.5;
+        float lit = 0.0;                                              // nine bilinear look-ups, one texel apart
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) lit += pcf(st + vec2(float(i), float(j)) * texel, d);
+        return lit / 9.0;
       }
       vec3 tone(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main() {
@@ -328,7 +330,7 @@ export function initRoof() {
     buf = { p: gl.createBuffer(), nrm: gl.createBuffer(), ao: gl.createBuffer(), uv: gl.createBuffer(), kind: gl.createBuffer() };
     // shadow map: depth seen from the sun, packed into the four bytes of a texel
     const maxT = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-    const size = Math.min(maxT >= 8192 && window.innerWidth >= 900 ? 2 * SM_SIZE : SM_SIZE, maxT);
+    const size = Math.min(+canvas.dataset.shadowmap || (maxT >= 8192 && window.innerWidth >= 900 ? 2 * SM_SIZE : SM_SIZE), maxT);
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -459,7 +461,7 @@ export function initRoof() {
   function render() {
     if (!model) return;
     if (dirty) { build(); dirty = false; lightDirty = true; smDirty = true; }
-    const w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : 540;
+    const w = canvas.parentElement.clientWidth, h = +canvas.dataset.height || (w < 640 ? 380 : 540);
     const { n, V } = geom, cam = camera(w, h);
     // screen positions and distances of the corners, for picking the panel under the pointer
     const px = new Float32Array(4 * n), py = new Float32Array(4 * n), pz = new Float32Array(4 * n);
