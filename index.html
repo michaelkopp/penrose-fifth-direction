@@ -266,14 +266,14 @@
 </section>
 
 <section id="glass">
-<h2>Glass spheres over a glowing tiling</h2>
+<h2>Glass balls over a glowing tiling</h2>
 <p>In 1995 the painter Urs Schmid made an oil painting of a five-fold tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> (<a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>). Its tiles glow white in the centre and yellow, red and violet further out. Dark balls sit on the tiling, a ring of five around the white centre and a ring of ten further out, and they seem to float in front of it, although each of them fits exactly into the pattern. Little more is known about the painting. The fifth direction offers one way to make such a picture.</p>
-<p>Around some corners of a Penrose tiling five fat rhombi meet in a star, and five thin rhombi complete the star to a regular decagon. In the five-fold symmetric tiling the nearest of these decagons lie at the centre, in a ring of five and in a ring of ten, just where the painting has its white centre and its balls. Each decagon is the shadow of a solid, the rhombic icosahedron, whose twenty faces are golden rhombi like the panels of the roofs; its lowest and its highest corner lie exactly one step apart along the fifth direction. The balls in the painting have triangles for faces, and the decagon is also the shadow of such a solid, the regular icosahedron. Its twelve corners point along the five edge directions of the roofs and straight up and down, which are the six axes of an icosahedron, so that seen from above its outline is the same decagon.</p>
-<p>In the picture below the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction; seen from straight above, the two coincide, because that direction casts no shadow. The upper tiling is clear, except over the decagons, where it closes into icosahedra of smoky glass, with triangles or with golden rhombi for faces. Each ball takes the colour of the glow behind it and is darkest through its middle, where the glass is thickest; its far side shows through as a faint star. A second glowing copy of the tiling, above the balls, lights them from the front. Whether the painter thought of anything like this we do not know, but the picture has much of the painting's look.</p>
+<p>Around some corners of a Penrose tiling five fat rhombi meet in a star, and five thin rhombi complete the star to a regular decagon. In the five-fold symmetric tiling the nearest of these decagons lie at the centre, in a ring of five and in a ring of ten, just where the painting has its white centre and its balls. Each decagon is the shadow of a solid, the rhombic icosahedron, whose twenty faces are golden rhombi like the panels of the roofs; its lowest and its highest corner lie exactly one step apart along the fifth direction. The balls in the painting are rounder, and their faces are triangles. The pencil lines in its white centre suggest how they were made: they look like the decagon of the tiling, with every rhombus cut along a diagonal into two triangles. Raise the corners of these triangles onto a sphere, and each rhombus folds a little along its diagonal; below, the same decagon, turned by a tenth of a circle, closes the ball. Seen from above, such a ball shows exactly the tiles beneath it. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays a flat parallelogram, as in the roofs above. Folding the tiles onto a ball is the painter's own step.</p>
+<p>In the picture below the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction; seen from straight above, the two coincide, because that direction casts no shadow. The upper tiling is clear, except over the decagons, where it closes into balls of smoky glass: folded decagons, or rhombic icosahedra. Each ball takes the colour of the glow behind it and is darkest through its middle, where the glass is thickest; its far side shows through as a faint star. A second glowing copy of the tiling, above the balls, lights them from the front. Whether the painter thought of anything like this we do not know, but the picture has much of the painting's look.</p>
 
 <figure id="glass-viewer">
   <div class="panel">
-    <canvas id="gs-canvas" tabindex="0" aria-label="Glass icosahedra over a glowing Penrose tiling. Drag to turn; click and scroll, or pinch, to go closer."></canvas>
+    <canvas id="gs-canvas" tabindex="0" aria-label="Glass balls over a glowing Penrose tiling. Drag to turn; click and scroll, or pinch, to go closer."></canvas>
     <div class="controls">
       <span class="choice" role="group" aria-label="View">
         <button type="button" data-view="top" aria-pressed="true">from above</button>
@@ -288,7 +288,7 @@
         <button type="button" data-grad="sunset" aria-pressed="true">sunset</button>
       </span>
       <span class="choice" role="group" aria-label="Faces of the spheres">
-        <button type="button" data-shape="ico" aria-pressed="true">triangles</button>
+        <button type="button" data-shape="ball" aria-pressed="true">balls</button>
         <button type="button" data-shape="rhombic" aria-pressed="false">golden rhombi</button>
       </span>
       <label>opacity <input type="range" id="gs-opacity" min="0" max="100" step="1" value="80"><span class="readout" id="gs-opacity-v"></span></label>
@@ -332,6 +332,6 @@
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
 <script src="data/roofs.js?v=8d4e46d204"></script>
-<script src="js/site.js?v=102a665135"></script>
+<script src="js/site.js?v=9f1ab65cca"></script>
 </body>
 </html>

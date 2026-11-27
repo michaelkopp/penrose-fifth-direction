@@ -1,8 +1,8 @@
-// Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light; above it the same
+// Glass balls over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light; above it the same
 // tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
-// closes into icosahedra of smoky glass (regular, or rhombic).  Light: the glow of the floor and of a glowing copy of it (or a
-// diffuse reflector) above, gathered once at every corner; the glass dims what lies behind it by exp(-sigma s)
-// over the path s through it, computed per pixel from the twenty face planes.
+// closes into glass balls (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
+// and of a glowing copy of it (or a diffuse reflector) above, gathered once at every corner; the glass dims what
+// lies behind it by exp(-sigma s) over the path s through it.
 export function initGlass() {
   const DATA = window.ROOF_DATA && window.ROOF_DATA.glass;
   if (!DATA) return;
@@ -17,7 +17,7 @@ export function initGlass() {
     sunset: { r: [1.5, 5.5, 10.5, 17], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
   };
   const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
-  let grad = GRADS.sunset, upMode = 'copy', shape = 'ico';
+  let grad = GRADS.sunset, upMode = 'copy', shape = 'ball';
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function emission(x, y) {
     const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
@@ -48,7 +48,7 @@ export function initGlass() {
       const k0 = key(K); if (seen.has(k0)) continue; seen.add(k0);
       const pit = [0, 1, 2, 3, 4].every(k => has(K, k, (k + 1) % 5) && has(add(K, k), (k + 4) % 5, (k + 1) % 5));
       const peak = [0, 1, 2, 3, 4].every(k => has(sub(K, k, (k + 1) % 5), k, (k + 1) % 5) && has(sub(K, k, (k + 4) % 5, (k + 1) % 5), (k + 4) % 5, (k + 1) % 5));
-      if (pit || peak) { const p = pos(K); decagons.push({ r: Math.hypot(p[0], p[1]), bottom: pit ? K : K.map(x => x - 1) }); }
+      if (pit || peak) { const p = pos(K); decagons.push({ K, pit, r: Math.hypot(p[0], p[1]), bottom: pit ? K : K.map(x => x - 1) }); }
     }
     const A3 = E.map(e => [e[0], e[1], lam]);
     const icosahedron = B => {
@@ -63,35 +63,48 @@ export function initGlass() {
       }
       return F;
     };
-    // The regular icosahedron with the same centre: its twelve corners lie along the six five-fold axes, the five
-    // lifted edge directions a_k = (e_k, 1/2) and the vertical, which all have length sqrt(5)/2.  Scaled by the golden
-    // ratio, its ten corners next to the middle lie straight above the ten corners of the decagon.
+    // The ball: the decagon of the tiling, each rhombus folded along a diagonal into two triangles (the fat ones
+    // along the short diagonal, which gives the inner pentagon, the thin ones along the short diagonal, which
+    // continues the five spokes), its corners raised onto a sphere of radius tau around the centre of the
+    // rhombic icosahedron.  The upper half is the decagon of the tiling below, the lower half the same decagon
+    // turned by 36 degrees; together they are the convex hull of the 22 corners.  Seen from above, the ball shows
+    // exactly the tiles beneath it.
     const TAU = (1 + Math.sqrt(5)) / 2;
-    const regular = B => {
-      const c = pos(B); c[2] += 2.5 * lam;
-      const at = v => [c[0] + TAU * v[0], c[1] + TAU * v[1], c[2] + TAU * v[2]];
-      const U = A3.map(at), L = A3.map(a => at(a.map(x => -x))), T = at([0, 0, Math.sqrt(5) / 2]), Bt = at([0, 0, -Math.sqrt(5) / 2]);
-      const F = [];
-      for (let k = 0; k < 5; k++) {
-        const k1 = (k + 1) % 5, k3 = (k + 3) % 5;
-        F.push([T, U[k], U[k1]], [Bt, L[k1], L[k]], [U[k1], U[k], L[k3]], [L[k], L[k1], U[k3]]);
-      }
-      return F.map(f => f.map(p => p.slice()));
+    const ball = D => {
+      const B = D.bottom.map(x => x + P.steps), c = pos(B); c[2] += 2.5 * lam;
+      const half = (phi, sg) => {
+        const I = [0, 1, 2, 3, 4].map(k => [Math.cos(phi + 2 * Math.PI * k / 5), Math.sin(phi + 2 * Math.PI * k / 5)]);
+        const sum = (...v) => [v.reduce((a, p) => a + p[0], 0), v.reduce((a, p) => a + p[1], 0)];
+        const up = p => { const h = TAU * TAU - p[0] * p[0] - p[1] * p[1]; return [c[0] + p[0], c[1] + p[1], c[2] + (h < 1e-9 ? 0 : sg * Math.sqrt(h))]; };
+        const F = [];
+        for (let k = 0; k < 5; k++) {
+          const k1 = (k + 1) % 5, km = (k + 4) % 5, fk = sum(I[k], I[k1]), fm = sum(I[k], I[km]), tk = sum(I[k], I[km], I[k1]);
+          F.push([[0, 0], I[k], I[k1]], [I[k], fk, I[k1]], [I[k], fm, tk], [I[k], tk, fk]);
+        }
+        return F.map(t => t.map(up));
+      };
+      const phi = D.pit ? 0 : Math.PI / 5;                            // the inner corners of the decagon of the tiling
+      return { c, top: half(phi, 1), bottom: half(phi + Math.PI / 5, -1) };
     };
-    const solid = B => P.shape === 'ico' ? regular(B) : icosahedron(B).map(F => F.map(pos));
     const quads = [], spheres = [];
     for (const Q of floor) quads.push({ v: Q.K.map(pos), kind: 0 });
     for (const D of decagons.filter(D => D.r > 0.1 && D.r < P.rmax)) {
       const sph = { quads: [] };
-      for (const v of solid(D.bottom.map(x => x + P.steps))) { const Q = { v, kind: 1, tri: v.length === 3, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
+      let faces;
+      if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
+      else faces = icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos));
+      for (const v of faces) { const Q = { v, kind: 1, tri: v.length === 3, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
       spheres.push(sph);
     }
     const wire = [];
-    for (const D of decagons.filter(D => D.r < 0.1)) for (const v of solid(D.bottom.map(x => x + P.steps))) wire.push(v);
+    for (const D of decagons.filter(D => D.r < 0.1)) {
+      if (P.shape === 'ball') wire.push(...ball(D).top);                // the painted centre shows only the upper half
+      else wire.push(...icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos)));
+    }
     const upper = floor.map(Q => Q.K.map(K => pos(K.map(x => x + P.steps))));
     for (const Q of quads) for (const p of Q.v) p[2] -= zf;
     for (const W of wire.concat(upper)) for (const p of W) p[2] -= zf;
-    for (const S of spheres) { const P3 = S.quads.flatMap(R => R.v); S.c = [0, 1, 2].map(k => P3.reduce((s, p) => s + p[k], 0) / P3.length); }
+    for (const S of spheres) { if (S.c) { S.c[2] -= zf; continue; } const P3 = S.quads.flatMap(R => R.v); S.c = [0, 1, 2].map(k => P3.reduce((s, p) => s + p[k], 0) / P3.length); }
     for (const Q of quads) {
       const a = Q.v[0], b = Q.v[1], d = Q.tri ? Q.v[2] : Q.v[3], A = b.map((x, k) => x - a[k]), B = d.map((x, k) => x - a[k]);
       let N = cross(A, B); const l = Math.hypot(...N); N = N.map(x => x / l);
@@ -205,6 +218,8 @@ export function initGlass() {
 
   // ---------------- WebGL ----------------
   const canvas = document.getElementById('gs-canvas'), statusEl = document.getElementById('gs-status');
+  let broken = false;
+  function problem(msg) { broken = true; console.error('glass viewer:', msg); statusEl.textContent = 'The viewer stopped: ' + msg; }
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) statusEl.textContent = 'This viewer needs WebGL, which this browser does not offer.';
   const DERIV = gl && !!gl.getExtension('OES_standard_derivatives');
@@ -228,8 +243,9 @@ export function initGlass() {
       return mix(b, a, persp);
     }`;
   function program(vs, fs) {
-    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) problem('a shader did not compile: ' + gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { problem('the shaders could not be linked: ' + gl.getProgramInfoLog(p)); return null; }
     const u = {}, a = {};
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, nm); }
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const nm = gl.getActiveAttrib(p, i).name; a[nm] = gl.getAttribLocation(p, nm); }
@@ -246,7 +262,7 @@ export function initGlass() {
     varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;${VCAM}
     void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; vp = p; vn = nrm; vc = cen; vt = tri; }`,
     HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;
-    uniform vec3 eye, Cw, N[20], tint, gc[4]; uniform float O[20], sigma, exposure, back, persp, F0, gr[4], discR, ceilZ, ceilHalf, upMode, solid;
+    uniform vec3 eye, Cw, N[20], tint, gc[4]; uniform float O[20], sigma, exposure, back, persp, F0, gr[4], discR, ceilZ, ceilHalf, upMode, solid, ballR;
     uniform sampler2D ceilTex;${SEAM}
     // triangles: uv are the barycentric weights of the second and third corner
     float seamTri(vec2 uv) {
@@ -279,7 +295,8 @@ export function initGlass() {
       float seam = vt > 0.5 ? seamTri(vuv) : seamOf(vuv);
       if (back > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - 0.5 * seam); return; }
       float t = 1e3; vec3 r = vp - vc;
-      for (int i = 0; i < 20; i++) { float dn = dot(N[i], d); if (dn > 1e-4) t = min(t, (O[i] - dot(N[i], r)) / dn); }
+      if (ballR > 0.0) { float b = dot(r, d); t = -b + sqrt(max(b * b - dot(r, r) + ballR * ballR, 0.0)); }
+      else for (int i = 0; i < 20; i++) { float dn = dot(N[i], d); if (dn > 1e-4) t = min(t, (O[i] - dot(N[i], r)) / dn); }
       vec3 T = exp(-sigma * tint * max(t, 0.0)) * (1.0 - solid);   // solid: from 90 % on, the rims close too
       float c = max(-dot(vn, d), 0.0), F = F0 + (1.0 - F0) * pow(1.0 - c, 5.0);
       vec3 own = vec3(corners(vr), corners(vg), corners(vb)) * (1.0 - F) + 0.6 * F * seenAlong(vp, reflect(d, vn));
@@ -319,7 +336,7 @@ export function initGlass() {
     buffer('lines', new Float32Array(lines));
     if (scene.spheres.length) {
       const s0 = scene.spheres[0], NRM = [], OFF = [];
-      for (const Q of s0.quads) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
+      for (const Q of s0.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
       sphereNO = { NRM, OFF };
     }
   }
@@ -340,10 +357,14 @@ export function initGlass() {
     });
     buffer('fr', f[0]); buffer('fg', f[1]); buffer('fb', f[2]); buffer('gr', g[0]); buffer('gg', g[1]); buffer('gb', g[2]);
     // the reflector as a texture for the reflections in the glass
+    if (!ceilTex) {                                       // a complete texture from the start, also when no reflector is used
+      ceilTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ceilTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
     if (P.ceil && !P.ceil.copy) {
       const C = P.ceil, px = new Uint8Array(4 * C.n * C.n);
       for (let i = 0; i < C.n * C.n; i++) for (let c = 0; c < 3; c++) px[4 * i + c] = Math.min(255, Math.round(255 * 2 * C.L[3 * i + c]));
-      if (!ceilTex) ceilTex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, ceilTex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, C.n, C.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -368,7 +389,10 @@ export function initGlass() {
   let raf = 0;
   const request = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
   function render() {
-    if (!gl || !scene) return;
+    if (!gl || !scene || broken) return;
+    try { draw(); } catch (err) { problem(String(err && err.stack || err)); }
+  }
+  function draw() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
     const cam = camera(w, h);
@@ -388,7 +412,7 @@ export function initGlass() {
     if (scene.spheres.length) {
       gl.useProgram(PG.p); setCam(PG, cam);
       const u = PG.u;
-      gl.uniform3fv(u.N, sphereNO.NRM); gl.uniform1fv(u.O, sphereNO.OFF);
+      gl.uniform3fv(u.N, sphereNO.NRM); gl.uniform1fv(u.O, sphereNO.OFF); gl.uniform1f(u.ballR, P.shape === 'ball' ? (1 + Math.sqrt(5)) / 2 : 0);
       const o = Math.min(+document.getElementById('gs-opacity').value / 100, 0.999), w = Math.min(1, Math.max(0, (o - 0.9) / 0.0999));
       gl.uniform1f(u.sigma, -Math.log(1 - o)); gl.uniform3f(u.tint, 1, 1.08, 1.2); gl.uniform1f(u.solid, w * w * (3 - 2 * w));
       gl.uniform1f(u.exposure, EXPOSURE); gl.uniform1f(u.F0, 0.04);
@@ -399,7 +423,8 @@ export function initGlass() {
       useAttribs(PG, [['p', 'gp', 3], ['nrm', 'gn', 3], ['cen', 'gc', 3], ['uv', 'guv', 2], ['cr', 'gr', 4], ['cg', 'gg', 4], ['cb', 'gb', 4], ['tri', 'gt', 1]]);
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
       const order = scene.spheres.map((S, i) => [i, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
-      for (const [i] of order) for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, 120 * i, 120); }
+      const per = 6 * scene.spheres[0].quads.length;
+      for (const [i] of order) for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, per * i, per); }
     }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
@@ -423,11 +448,11 @@ export function initGlass() {
     const total = scene.quads.length;
     let last = 0;
     function slice() {
-      if (me.cancelled) return;
+      if (me.cancelled || broken) return;
       const t0 = performance.now();
       let r;
-      while (performance.now() - t0 < 24) { r = me.it.next(); if (r.done) break; }
-      if (r && r.done) { uploadLight(); request(); statusEl.textContent = `${scene.spheres.length} glass icosahedra.`; job = null; return; }
+      try { while (performance.now() - t0 < 24) { r = me.it.next(); if (r.done) break; } } catch (err) { problem(String(err && err.stack || err)); return; }
+      if (r && r.done) { uploadLight(); request(); statusEl.textContent = `${scene.spheres.length} glass balls.`; job = null; return; }
       const done = r.value + 1;
       statusEl.textContent = `Computing the light: ${Math.round(100 * done / total)} %`;
       if (performance.now() - last > 400) { uploadLight(); request(); last = performance.now(); }
@@ -503,5 +528,5 @@ export function initGlass() {
     if (z) { ev.preventDefault(); view.zoom = Math.max(0.5, Math.min(8, view.zoom * z)); request(); }
   });
   window.addEventListener('resize', request);
-  if (gl) { readouts(); rebuild(); }
+  if (gl && PF && PL && PG) { try { readouts(); rebuild(); } catch (err) { problem(String(err && err.stack || err)); } }
 }
