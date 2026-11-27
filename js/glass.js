@@ -13,8 +13,8 @@ export function initGlass() {
 
   // ---------------- the glow of the floor ----------------
   const GRADS = {
-    red: { r: [2, 14, 100, 101], c: [[1, 0.97, 0.92], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03]] },
-    sunset: { r: [1.5, 5.5, 10.5, 17], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
+    red: { r: [4.6, 32, 230, 232], c: [[1, 0.97, 0.92], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03]] },
+    sunset: { r: [3.5, 12.5, 24, 39], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
   };
   const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
   let grad = GRADS.sunset, upMode = 'copy', shape = 'ball';
@@ -88,7 +88,7 @@ export function initGlass() {
     };
     const quads = [], spheres = [];
     for (const Q of floor) quads.push({ v: Q.K.map(pos), kind: 0 });
-    for (const D of decagons.filter(D => D.r > 0.1 && D.r < P.rmax)) {
+    for (const D of decagons.filter(D => D.r > 0.1 && D.r < P.rmax).sort((a, b) => a.r - b.r)) {
       const sph = { quads: [] };
       let faces;
       if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
@@ -137,20 +137,32 @@ export function initGlass() {
     }
     return { z, half, n, L };
   }
-  function* gather(scene, P) {
-    const { quads } = scene, cell = 2, bins = new Map();
-    quads.forEach((Q, i) => {
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const p of Q.v) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) {
-        const k = a * 65536 + b; let L = bins.get(k); if (!L) { L = []; bins.set(k, L); } L.push(i);
-      }
-      Q.em = Q.v.map(p => Q.kind === 0 ? emission(p[0], p[1]) : [0, 0, 0]);
-    });
+  // The light gathered at the corners of every face (one bounce), as a function of plain data, so that it can run in
+  // several workers at once.  Its source text is handed to each worker.
+  function lightCore() {
+    const cell = 2, reach = 7, SKY = [0.012, 0.014, 0.02];
+    let quads, R, C, grad, GI, FALL, bins, stamp, rayId = 0, dirsGlass, dirsFloor;
+    const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    function emission(x, y) {
+      const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
+      let c = grad.c[0];
+      for (let i = 0; i < 3; i++) { const t = sstep(grad.r[i], grad.r[i + 1], r); c = c.map((v, k) => v + (grad.c[i + 1][k] - v) * t); }
+      return c.map(v => v * f);
+    }
     const fan = NR => { const D = []; for (let k = 0; k < NR; k++) { const u = (k + 0.5) / NR, r = Math.sqrt(u), ph = k * 2.399963; D.push([r * Math.cos(ph), r * Math.sin(ph), Math.sqrt(1 - u)]); } return D; };
-    const dirsGlass = fan(64), dirsFloor = fan(16);
-    const reach = 7, stamp = new Int32Array(quads.length).fill(-1), C = P.ceil;
-    let rayId = 0;
+    function setup(data) {
+      ({ quads, R, C, grad, GI, FALL } = data);
+      bins = new Map();
+      quads.forEach((Q, i) => {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const p of Q.v) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+        for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) {
+          const k = a * 65536 + b; let L = bins.get(k); if (!L) { L = []; bins.set(k, L); } L.push(i);
+        }
+      });
+      stamp = new Int32Array(quads.length).fill(-1);
+      dirsGlass = fan(32); dirsFloor = fan(10);
+    }
     function trace(Pt, d, self) {
       let best = Infinity, hit = -1, hu = 0, hv = 0;
       rayId++;
@@ -180,11 +192,11 @@ export function initGlass() {
       }
       if (d[2] < 0) {
         const tt = -Pt[2] / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
-        return Math.hypot(x, y) < scene.R ? emission(x, y) : [0, 0, 0];
+        return Math.hypot(x, y) < R ? emission(x, y) : [0, 0, 0];
       }
       if (C && C.copy) {
         const tt = (C.z - Pt[2]) / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
-        return Math.hypot(x, y) < scene.R ? emission(x, y).map(v => v * C.k) : [0.012, 0.014, 0.02];
+        return Math.hypot(x, y) < R ? emission(x, y).map(v => v * C.k) : SKY;
       }
       if (C) {
         const tt = (C.z - Pt[2]) / d[2], gx = (Pt[0] + tt * d[0] + C.half) / (2 * C.half) * (C.n - 1), gy = (Pt[1] + tt * d[1] + C.half) / (2 * C.half) * (C.n - 1);
@@ -197,23 +209,41 @@ export function initGlass() {
           return out;
         }
       }
-      return [0.012, 0.014, 0.02];
+      return SKY;
     }
-    for (let qi = 0; qi < quads.length; qi++) {
-      const Q = quads[qi], N = Q.N;
-      let tx = -N[1], ty = N[0], tz = 0;
-      if (Math.abs(N[2]) > 0.999) { tx = 1; ty = 0; }
-      const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
-      const bx = N[1] * tz - N[2] * ty, by = N[2] * tx - N[0] * tz, bz = N[0] * ty - N[1] * tx;
-      const dirs = Q.kind ? dirsGlass : dirsFloor, NR = dirs.length;
-      const D = dirs.map(([p, q, r]) => [p * tx + q * bx + r * N[0], p * ty + q * by + r * N[1], p * tz + q * bz + r * N[2]]);
-      Q.irr = Q.v.map(p => {
-        const Pt = [0, 1, 2].map(k => p[k] + 0.04 * (Q.cen[k] - p[k]) + 1e-3 * N[k]), acc = [0, 0, 0];
-        for (const d of D) { const L = trace(Pt, d, qi); acc[0] += L[0]; acc[1] += L[1]; acc[2] += L[2]; }
-        return acc.map(x => x / NR);
-      });
-      yield qi;
+    // faces i0..i1-1: four corners of three colours each (glass faces: once, in the middle, repeated)
+    function run(i0, i1) {
+      const out = new Float32Array(12 * (i1 - i0));
+      for (let qi = i0; qi < i1; qi++) {
+        const Q = quads[qi], N = Q.N;
+        let tx = -N[1], ty = N[0], tz = 0;
+        if (Math.abs(N[2]) > 0.999) { tx = 1; ty = 0; }
+        const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+        const bx = N[1] * tz - N[2] * ty, by = N[2] * tx - N[0] * tz, bz = N[0] * ty - N[1] * tx;
+        const dirs = Q.kind ? dirsGlass : dirsFloor, NR = dirs.length;
+        const D = dirs.map(([p, q, r]) => [p * tx + q * bx + r * N[0], p * ty + q * by + r * N[1], p * tz + q * bz + r * N[2]]);
+        const at = p => {
+          const Pt = [0, 1, 2].map(k => p[k] + 0.04 * (Q.cen[k] - p[k]) + 1e-3 * N[k]), acc = [0, 0, 0];
+          for (const d of D) { const L = trace(Pt, d, qi); acc[0] += L[0]; acc[1] += L[1]; acc[2] += L[2]; }
+          return acc.map(x => x / NR);
+        };
+        const o = 12 * (qi - i0);
+        if (Q.kind) { const c = at(Q.cen); for (let k = 0; k < 4; k++) out.set(c, o + 3 * k); }
+        else Q.v.forEach((p, k) => out.set(at(p), o + 3 * k));
+      }
+      return out;
     }
+    return { setup, run };
+  }
+  const WORKER_SRC = `const core = (${lightCore.toString()})();
+  onmessage = e => { const m = e.data; if (m.setup) core.setup(m.setup); else postMessage({ gen: m.gen, i0: m.i0, i1: m.i1, irr: core.run(m.i0, m.i1) }); };`;
+  let workerURL = null, workersOK = typeof Worker === 'function' && typeof Blob === 'function';
+  function lightData() {
+    for (const Q of scene.quads) Q.em = Q.v.map(p => Q.kind === 0 ? emission(p[0], p[1]) : [0, 0, 0]);
+    return {
+      quads: scene.quads.map(Q => ({ v: Q.v, A: Q.A, B: Q.B, N: Q.N, cen: Q.cen, rad: Q.rad, kind: Q.kind, tri: !!Q.tri, em: Q.em })),
+      R: scene.R, C: P.ceil, grad: { r: grad.r, c: grad.c }, GI, FALL,
+    };
   }
 
   // ---------------- WebGL ----------------
@@ -306,7 +336,12 @@ export function initGlass() {
 
   const EXPOSURE = 0.6, FLOOR_ALB = 0.6, GLASS_SCATTER = 0.07;
   let scene = null, P = null, bufs = {}, job = null, ceilTex = null, sphereNO = null;
-  const view = { az: -90, el: 90, zoom: 1, persp: 0 };
+  // zoom null: from above, as close as needed for the tiling to fill the whole frame, corners included
+  const ZOOM_TILT = 0.55;
+  const view = { az: -90, el: 90, zoom: null, persp: 0 };
+  let shown = [1000, 600];                                    // size of the picture on the page, for the zoom controls
+  const fillZoom = (w, h) => 16 * Math.hypot(w, h) / Math.min(w, h) / Math.max(4, scene.R - 1.6);
+  const zoomNow = () => view.zoom || fillZoom(shown[0], shown[1]);
   const T6 = [0, 1, 2, 0, 2, 3], UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
   function buffer(name, arr) { if (!bufs[name]) bufs[name] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); }
   function useAttribs(prog, list) {
@@ -376,8 +411,8 @@ export function initGlass() {
   function camera(w, h) {
     const a = view.az * Math.PI / 180, b = view.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
     const Rw = [ca, -sa, 0], Uw = [sa * sb, ca * sb, cb], Cw = [-sa * cb, -ca * cb, sb];
-    const Rv = 16, s = view.zoom * Math.min(w, h) / (2 * Rv);          // pixels per unit at the centre
-    const D = view.persp ? 3.2 * Rv / view.zoom : 400;
+    const z = view.zoom || fillZoom(w, h), Rv = 16, s = z * Math.min(w, h) / (2 * Rv);   // pixels per unit at the centre
+    const D = view.persp ? 3.2 * Rv / z : 400;
     const eye = Cw.map(c => c * D), Rbig = Math.hypot(scene.R, 12);
     const near = Math.max(0.2, D - Rbig), far = D + Rbig;
     const f = view.persp ? s * D : s;
@@ -399,9 +434,10 @@ export function initGlass() {
   // with the share of light that the glass stops (one value per face, from the path through its middle) ----
   const toDisplay = x => Math.pow(Math.min(1, Math.max(0, x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14))), 1 / 2.2);
   function glowAt(x, y) { return Math.hypot(x, y) < scene.R ? emission(x, y).map(v => v * FLOOR_MEAN) : [0, 0, 0]; }
-  function draw2D() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
+  function draw2D(size) {
+    // size: the picture to be saved, {w, h} in pixels; without it the canvas on the page
+    const dpr = size ? 1 : Math.min(window.devicePixelRatio || 1, 2), w = size ? size.w : canvas.parentElement.clientWidth, h = size ? size.h : (w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600)));
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); if (!size) { canvas.style.height = h + 'px'; shown = [w, h]; }
     const ctx = c2d; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#090b10'; ctx.fillRect(0, 0, w, h);
     const cam = camera(w, h), { quads, nFloor } = scene;
@@ -460,9 +496,10 @@ export function initGlass() {
       }
     }
   }
-  function draw() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
+  function draw(size) {
+    // size: the picture to be saved, {w, h} in pixels; without it the canvas on the page
+    const dpr = size ? 1 : Math.min(window.devicePixelRatio || 1, 2), w = size ? size.w : canvas.parentElement.clientWidth, h = size ? size.h : (w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600)));
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); if (!size) { canvas.style.height = h + 'px'; shown = [w, h]; }
     const cam = camera(w, h);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.035, 0.043, 0.063, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -498,7 +535,7 @@ export function initGlass() {
   }
 
   // ---------------- building and lighting, in slices so that the page stays responsive ----------------
-  const RINGS = [0, 4.5, 8.5, 11.5, 14, 16, 19.5];
+  const RINGS = [0, 4.5, 8.5, 11.5, 14, 16, 19.5, 39];   // radii out to which decagons carry a ball; the last: all of the disc
   function settings() {
     return { steps: +document.getElementById('gs-height').value, rmax: RINGS[+document.getElementById('gs-rings').value], ceilZ: +document.getElementById('gs-up-height').value };
   }
@@ -510,33 +547,61 @@ export function initGlass() {
     uploadGeometry(); uploadLight(); request();
     relight();
   }
+  function lightDone() {
+    uploadLight(); request(); job = null;
+    if (wantSave) { wantSave = false; setTimeout(savePicture, 50); }
+    statusEl.textContent = `${scene.spheres.length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
+  }
   function relight() {
-    if (job) job.cancelled = true;
-    const me = job = { it: gather(scene, P), cancelled: false };
-    const total = scene.quads.length;
-    let last = 0;
-    function slice() {
-      if (me.cancelled || broken) return;
-      const t0 = performance.now();
-      let r;
-      try { while (performance.now() - t0 < 24) { r = me.it.next(); if (r.done) break; } } catch (err) { problem(String(err && err.stack || err)); return; }
-      if (r && r.done) {
-        uploadLight(); request(); job = null;
-        statusEl.textContent = `${scene.spheres.length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
-        return;
-      }
-      const done = r.value + 1;
+    if (job) job.cancel();
+    const data = lightData(), quads = scene.quads, total = quads.length, CHUNK = 200;
+    const me = job = { cancelled: false, workers: [], cancel() { this.cancelled = true; for (const w of this.workers) w.terminate(); } };
+    let done = 0, last = 0;
+    statusEl.textContent = 'Computing light… 0 %';
+    const store = (i0, irr) => {
+      for (let i = 0; i < irr.length / 12; i++) { const o = 12 * i; quads[i0 + i].irr = [0, 1, 2, 3].map(k => [irr[o + 3 * k], irr[o + 3 * k + 1], irr[o + 3 * k + 2]]); }
+      done += irr.length / 12;
       statusEl.textContent = `Computing the light: ${Math.round(100 * done / total)} %`;
+      if (done >= total) { if (!me.cancelled) lightDone(); return; }
       if (performance.now() - last > 400) { uploadLight(); request(); last = performance.now(); }
-      setTimeout(slice, 0);
-    }
-    slice();
+    };
+    const ranges = [];
+    for (let a = 0; a < total; a += CHUNK) ranges.push([a, Math.min(total, a + CHUNK)]);
+    // here, in slices, if workers cannot be used
+    const onMainThread = () => {
+      if (me.cancelled) return;
+      for (const w of me.workers) w.terminate();
+      me.workers = []; done = 0;
+      const core = lightCore(); core.setup(data);
+      let next = 0;
+      (function slice() {
+        if (me.cancelled || broken) return;
+        const t0 = performance.now();
+        try { while (next < ranges.length && performance.now() - t0 < 24) { const [a, b] = ranges[next++]; store(a, core.run(a, b)); } }
+        catch (err) { problem(String(err && err.stack || err)); return; }
+        if (next < ranges.length) setTimeout(slice, 0);
+      })();
+    };
+    if (!workersOK) { onMainThread(); return; }
+    try {
+      if (!workerURL) workerURL = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+      const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+      let next = 0;
+      for (let k = 0; k < n; k++) {
+        const w = new Worker(workerURL);
+        const feed = () => { if (next < ranges.length) { const [a, b] = ranges[next++]; w.postMessage({ i0: a, i1: b }); } };
+        w.onmessage = e => { if (me.cancelled) return; store(e.data.i0, e.data.irr); feed(); };
+        w.onerror = e => { e.preventDefault && e.preventDefault(); if (!me.cancelled && me.workers.length) { workersOK = false; onMainThread(); } };
+        w.postMessage({ setup: data });
+        me.workers.push(w); feed();
+      }
+    } catch (err) { workersOK = false; onMainThread(); }
   }
 
   // ---------------- controls ----------------
   function pressGroup(attr, val) { root.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === String(val) ? 'true' : 'false')); }
   root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
-    if (b.dataset.view === 'top') Object.assign(view, { az: -90, el: 90, zoom: 1 }); else Object.assign(view, { az: -90, el: 38, zoom: 1.1 });
+    if (b.dataset.view === 'top') Object.assign(view, { az: -90, el: 90, zoom: null }); else Object.assign(view, { az: -90, el: 34, zoom: ZOOM_TILT });
     pressGroup('view', b.dataset.view); request();
   }));
   root.querySelectorAll('[data-proj]').forEach(b => b.addEventListener('click', () => { view.persp = +b.dataset.proj; pressGroup('proj', b.dataset.proj); request(); }));
@@ -548,7 +613,7 @@ export function initGlass() {
     document.getElementById('gs-opacity-v').textContent = document.getElementById('gs-opacity').value + ' %';
     document.getElementById('gs-height-v').textContent = document.getElementById('gs-height').value;
     const nr = +document.getElementById('gs-rings').value;
-    document.getElementById('gs-rings-v').textContent = nr;
+    document.getElementById('gs-rings-v').textContent = nr === 7 ? 'all' : nr;
     const c = +document.getElementById('gs-up-height').value;
     document.getElementById('gs-up-height-v').textContent = c;
   };
@@ -558,6 +623,30 @@ export function initGlass() {
     document.getElementById(id).addEventListener('input', () => { readouts(); clearTimeout(timer); timer = setTimeout(rebuild, 120); });
   }
   document.getElementById('gs-outline').addEventListener('change', request);
+  // The current view as a 3840 x 2160 picture (4K, as for a television in art mode), saved without loss as PNG.
+  const saveBtn = document.getElementById('gs-save');
+  let wantSave = false;
+  function savePicture() {
+    if (job) { wantSave = true; saveBtn.disabled = true; statusEl.textContent = 'The picture will be saved when the light is computed.'; return; }
+    let W = 3840, H = 2160;
+    if (gl) {
+      const m = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+      if (W > m) { H = Math.round(H * m / W); W = m; }
+    }
+    try {
+      if (gl) draw({ w: W, h: H }); else draw2D({ w: W, h: H });
+      canvas.toBlob(blob => {
+        if (blob) {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob); a.download = `penrose-glass-balls-${W}x${H}.png`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        } else problem('the browser could not save the picture');
+        saveBtn.disabled = false; request();
+      }, 'image/png');
+    } catch (err) { problem(String(err && err.stack || err)); }
+  }
+  saveBtn.addEventListener('click', savePicture);
   root.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => { shape = b.dataset.shape; pressGroup('shape', shape); rebuild(); }));
   root.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
     upMode = b.dataset.up; pressGroup('up', upMode);
@@ -577,7 +666,7 @@ export function initGlass() {
     if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, local(ev));
     if (pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (d > 0) { view.zoom = Math.max(0.5, Math.min(8, view.zoom * d / pinch)); pinch = d; request(); }
+      if (d > 0) { view.zoom = Math.max(0.3, Math.min(8, zoomNow() * d / pinch)); pinch = d; request(); }
       return;
     }
     if (!drag) return;
@@ -590,14 +679,14 @@ export function initGlass() {
   canvas.addEventListener('wheel', ev => {
     if (!(ev.ctrlKey || document.activeElement === canvas)) return;
     ev.preventDefault();
-    view.zoom = Math.max(0.5, Math.min(8, view.zoom * Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)))); request();
+    view.zoom = Math.max(0.3, Math.min(8, zoomNow() * Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)))); request();
   }, { passive: false });
-  canvas.addEventListener('dblclick', () => { view.zoom = 1; request(); });
+  canvas.addEventListener('dblclick', () => { view.zoom = view.el > 89 ? null : ZOOM_TILT; request(); });
   canvas.addEventListener('keydown', ev => {
     const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[ev.key];
     if (m) { ev.preventDefault(); view.az += m[0]; view.el = Math.max(6, Math.min(90, view.el + m[1])); request(); }
     const z = { '+': 1.25, '=': 1.25, '-': 0.8 }[ev.key];
-    if (z) { ev.preventDefault(); view.zoom = Math.max(0.5, Math.min(8, view.zoom * z)); request(); }
+    if (z) { ev.preventDefault(); view.zoom = Math.max(0.3, Math.min(8, zoomNow() * z)); request(); }
   });
   window.addEventListener('resize', request);
   if (!gl || (PF && PL && PG)) { try { readouts(); rebuild(); } catch (err) { problem(String(err && err.stack || err)); } }

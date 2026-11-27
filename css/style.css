@@ -208,3 +208,5 @@ footer { font-family: var(--sans); font-size: 0.8rem; color: var(--steel); text-
   .controls input[type=range] { width: 8.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .hero h1 { transition: none; } }
+.controls .btn.small { font-family: var(--sans); font-size: 0.86rem; padding: 0.3rem 0.8rem; margin: 0; cursor: pointer; background: transparent; }
+.controls .btn.small:disabled { opacity: 0.5; cursor: default; }

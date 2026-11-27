@@ -10,7 +10,7 @@
 <meta property="og:description" content="Painting, twisting and folding Penrose tilings.">
 <meta property="og:image" content="img/og.jpg">
 <link rel="icon" href="img/favicon.svg?v=b18ed7e64c" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=178e29ec0d">
+<link rel="stylesheet" href="css/style.css?v=10180a0756">
 </head>
 <body>
 
@@ -270,6 +270,7 @@
 <p>In 1995 the painter Urs Schmid made an oil painting of a five-fold tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> (<a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>). Its tiles glow white in the centre and yellow, red and violet further out. Dark balls sit on the tiling, a ring of five around the white centre and a ring of ten further out, and they seem to float in front of it, although each of them fits exactly into the pattern. Little more is known about the painting. The fifth direction offers one way to make such a picture.</p>
 <p>Around some corners of a Penrose tiling five fat rhombi meet in a star, and five thin rhombi complete the star to a regular decagon. In the five-fold symmetric tiling the nearest of these decagons lie at the centre, in a ring of five and in a ring of ten, just where the painting has its white centre and its balls. Each decagon is the shadow of a solid, the rhombic icosahedron, whose twenty faces are golden rhombi like the panels of the roofs; its lowest and its highest corner lie exactly one step apart along the fifth direction. The balls in the painting are rounder, and their faces are triangles. The pencil lines in its white centre suggest how they were made: they look like the decagon of the tiling, with every rhombus cut along a diagonal into two triangles. Raise the corners of these triangles onto a sphere, and each rhombus folds a little along its diagonal; below, the same decagon, turned by a tenth of a circle, closes the ball. Seen from above, such a ball shows exactly the tiles beneath it. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays a flat parallelogram, as in the roofs above. Folding the tiles onto a ball is the painter's own step.</p>
 <p>In the picture below the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction; seen from straight above, the two coincide, because that direction casts no shadow. The upper tiling is clear, except over the decagons, where it closes into balls of smoky glass: folded decagons, or rhombic icosahedra. Each ball takes the colour of the glow behind it and is darkest through its middle, where the glass is thickest; its far side shows through as a faint star. A second glowing copy of the tiling, above the balls, lights them from the front. Whether the painter thought of anything like this we do not know, but the picture has much of the painting's look.</p>
+<p>The painting shows only the middle of the tiling. Below, every complete decagon of a larger disc carries a ball, 240 of them, as a larger painting might have shown them. Where they go is decided by the grid: a decagon is complete exactly when its centre falls into a small region of the hidden plane, so the balls are cut out by a window, like the tiling itself, and form a quasicrystal of their own.</p>
 
 <figure id="glass-viewer">
   <div class="panel">
@@ -293,7 +294,7 @@
       </span>
       <label>opacity <input type="range" id="gs-opacity" min="0" max="100" step="1" value="80"><span class="readout" id="gs-opacity-v"></span></label>
       <label>height <input type="range" id="gs-height" min="1" max="3" step="1" value="2"><span class="readout" id="gs-height-v"></span></label>
-      <label>spheres <input type="range" id="gs-rings" min="1" max="6" step="1" value="4"><span class="readout" id="gs-rings-v"></span></label>
+      <label>spheres <input type="range" id="gs-rings" min="1" max="7" step="1" value="7"><span class="readout" id="gs-rings-v"></span></label>
       <span class="choice" role="group" aria-label="Above the spheres">
         <button type="button" data-up="copy" aria-pressed="true">glowing copy above</button>
         <button type="button" data-up="reflector" aria-pressed="false">reflector above</button>
@@ -301,10 +302,11 @@
       </span>
       <label>at height <input type="range" id="gs-up-height" min="4" max="30" step="1" value="8"><span class="readout" id="gs-up-height-v"></span></label>
       <label><input type="checkbox" id="gs-outline"> outline the upper tiling</label>
+      <button type="button" class="btn small" id="gs-save">save 4K picture</button>
       <span class="status grow" id="gs-status" aria-live="polite"></span>
     </div>
   </div>
-  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass absorbs over one tile edge; at 100&nbsp;% none comes through. Height is the number of steps between the two tilings, and spheres the number of rings of decagons that carry one. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. With the outline on, the clear upper tiling is drawn as lines.</figcaption>
+  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass absorbs over one tile edge; at 100&nbsp;% none comes through. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
 </figure>
 </section>
 </div>
@@ -332,6 +334,6 @@
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
 <script src="data/roofs.js?v=8d4e46d204"></script>
-<script src="js/site.js?v=ade2ab8fc7"></script>
+<script src="js/site.js?v=b55db3c01a"></script>
 </body>
 </html>
