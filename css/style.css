@@ -88,7 +88,9 @@ figcaption {
 
 .panel { background: var(--sheet); border: 1px solid var(--rule); }
 .panel canvas { display: block; width: 100%; }
-#lim-pent, #roof-canvas, .painter.drawing canvas { touch-action: none; }
+#lim-pent, #roof-canvas, #gs-canvas, .painter.drawing canvas { touch-action: none; }
+#gs-canvas { cursor: grab; }
+#gs-canvas:active { cursor: grabbing; }
 .painter.drawing canvas { cursor: crosshair; }
 .controls {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; padding: 0.8rem 1rem 0.9rem;
@@ -186,7 +188,8 @@ figcaption {
 .gallery .choice button[aria-pressed=true] { background: #b0873a; color: #161a26; }
 .gallery .btn { color: #e0bd73; border-color: #b0873a; }
 .gallery .btn:hover { background: #b0873a; color: #161a26; }
-.gallery .controls input[type=range] { accent-color: #c9a35a; }
+.gallery .controls input[type=range], .gallery .controls input[type=checkbox] { accent-color: #c9a35a; }
+.gallery section + section { padding-top: 3.5rem; }
 .gallery section { padding-top: 0; }
 .roofwrap { position: relative; }
 #roof-overlay { position: absolute; left: 0; top: 0; pointer-events: none; }

@@ -10,7 +10,7 @@
 <meta property="og:description" content="Painting, twisting and folding Penrose tilings.">
 <meta property="og:image" content="img/og.jpg">
 <link rel="icon" href="img/favicon.svg?v=b18ed7e64c" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=8f9abde98b">
+<link rel="stylesheet" href="css/style.css?v=178e29ec0d">
 </head>
 <body>
 
@@ -264,6 +264,49 @@
   <a class="btn" href="stl/sculpt_staircase.stl" download>Staircase (STL)</a>
 </div>
 </section>
+
+<section id="glass">
+<h2>Glass spheres over a glowing tiling</h2>
+<p>In 1995 the painter Urs Schmid made an oil painting of a five-fold tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> (<a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>). Its tiles glow white in the centre and yellow, red and violet further out. Dark balls sit on the tiling, a ring of five around the white centre and a ring of ten further out, and they seem to float in front of it, although each of them fits exactly into the pattern. Little more is known about the painting. The fifth direction offers one way to make such a picture.</p>
+<p>Around some corners of a Penrose tiling five fat rhombi meet in a star, and five thin rhombi complete the star to a regular decagon. In the five-fold symmetric tiling the nearest of these decagons lie at the centre, in a ring of five and in a ring of ten, just where the painting has its white centre and its balls. Each decagon is the shadow of a solid, the rhombic icosahedron, whose twenty faces are golden rhombi like the panels of the roofs; its lowest and its highest corner lie exactly one step apart along the fifth direction. The balls in the painting have triangles for faces, and the decagon is also the shadow of such a solid, the regular icosahedron. Its twelve corners point along the five edge directions of the roofs and straight up and down, which are the six axes of an icosahedron, so that seen from above its outline is the same decagon.</p>
+<p>In the picture below the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction; seen from straight above, the two coincide, because that direction casts no shadow. The upper tiling is clear, except over the decagons, where it closes into icosahedra of smoky glass, with triangles or with golden rhombi for faces. Each ball takes the colour of the glow behind it and is darkest through its middle, where the glass is thickest; its far side shows through as a faint star. A second glowing copy of the tiling, above the balls, lights them from the front. Whether the painter thought of anything like this we do not know, but the picture has much of the painting's look.</p>
+
+<figure id="glass-viewer">
+  <div class="panel">
+    <canvas id="gs-canvas" tabindex="0" aria-label="Glass icosahedra over a glowing Penrose tiling. Drag to turn; click and scroll, or pinch, to go closer."></canvas>
+    <div class="controls">
+      <span class="choice" role="group" aria-label="View">
+        <button type="button" data-view="top" aria-pressed="true">from above</button>
+        <button type="button" data-view="tilt" aria-pressed="false">tilted</button>
+      </span>
+      <span class="choice" role="group" aria-label="Projection">
+        <button type="button" data-proj="0" aria-pressed="true">parallel</button>
+        <button type="button" data-proj="1" aria-pressed="false">perspective</button>
+      </span>
+      <span class="choice" role="group" aria-label="Colours of the glow">
+        <button type="button" data-grad="red" aria-pressed="false">white to red</button>
+        <button type="button" data-grad="sunset" aria-pressed="true">sunset</button>
+      </span>
+      <span class="choice" role="group" aria-label="Faces of the spheres">
+        <button type="button" data-shape="ico" aria-pressed="true">triangles</button>
+        <button type="button" data-shape="rhombic" aria-pressed="false">golden rhombi</button>
+      </span>
+      <label>opacity <input type="range" id="gs-opacity" min="0" max="100" step="1" value="80"><span class="readout" id="gs-opacity-v"></span></label>
+      <label>height <input type="range" id="gs-height" min="1" max="3" step="1" value="2"><span class="readout" id="gs-height-v"></span></label>
+      <label>spheres <input type="range" id="gs-rings" min="1" max="6" step="1" value="4"><span class="readout" id="gs-rings-v"></span></label>
+      <span class="choice" role="group" aria-label="Above the spheres">
+        <button type="button" data-up="copy" aria-pressed="true">glowing copy above</button>
+        <button type="button" data-up="reflector" aria-pressed="false">reflector above</button>
+        <button type="button" data-up="off" aria-pressed="false">nothing above</button>
+      </span>
+      <label>at height <input type="range" id="gs-up-height" min="4" max="30" step="1" value="8"><span class="readout" id="gs-up-height-v"></span></label>
+      <label><input type="checkbox" id="gs-outline"> outline the upper tiling</label>
+      <span class="status grow" id="gs-status" aria-live="polite"></span>
+    </div>
+  </div>
+  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass absorbs over one tile edge; at 100&nbsp;% none comes through. Height is the number of steps between the two tilings, and spheres the number of rings of decagons that carry one. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. With the outline on, the clear upper tiling is drawn as lines.</figcaption>
+</figure>
+</section>
 </div>
 
 <section id="about">
@@ -279,6 +322,8 @@
   <li>A. Pavlovitch, M. Kléman, Generalised 2D Penrose tilings: structural properties, J. Phys. A 20 (1987) 687–702.</li>
   <li>M. Baake, U. Grimm, Aperiodic Order, Vol. 1, Cambridge University Press (2013).</li>
   <li>R. Wieringa, N. G. de Bruijn, <a href="https://gallery.bridgesmathart.org/exhibitions/bridges-2025-exhibition-of-mathematical-art/n-g-dick-de-bruijn-rob-wieringa">Penrose Roof</a>, aluminium and brass (1980), Bridges 2025 exhibition.</li>
+  <li>U. Schmid, five-fold Penrose tiling, oil painting (1995); <a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>.</li>
+  <li><a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a>, Encyclopaedia Britannica.</li>
 </ol>
 </div>
 </section>
@@ -286,7 +331,7 @@
 
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
-<script src="data/roofs.js?v=fdf7a6f705"></script>
-<script src="js/site.js?v=b26178ca03"></script>
+<script src="data/roofs.js?v=8d4e46d204"></script>
+<script src="js/site.js?v=102a665135"></script>
 </body>
 </html>

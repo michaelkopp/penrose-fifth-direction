@@ -30,7 +30,8 @@ if __name__ == '__main__':
     D = penrose_disc(24.0); print('disc', len(D['tiles']), time.time() - t0)
     H = helicoid(R=16.0, turns=3, winding=4); print('helicoid', len(H['tiles']), time.time() - t0)
     P = pyramid(20.0); print('pyramid', len(P['tiles']), time.time() - t0)
-    for name, X in (('disc', D), ('staircase', H), ('pyramid', P)):
+    G = penrose_disc(42.0); print('glass', len(G['tiles']), time.time() - t0)      # the floor of the glass spheres
+    for name, X in (('disc', D), ('staircase', H), ('pyramid', P), ('glass', G)):
         R = enc_roof(X)
         json.dump(R, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'roof_%s.json' % name), 'w'), separators=(',', ':'))
         print(name, len(R['tiles']), R['offset'])

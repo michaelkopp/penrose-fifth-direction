@@ -1,0 +1,507 @@
+// Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light; above it the same
+// tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
+// closes into icosahedra of smoky glass (regular, or rhombic).  Light: the glow of the floor and of a glowing copy of it (or a
+// diffuse reflector) above, gathered once at every corner; the glass dims what lies behind it by exp(-sigma s)
+// over the path s through it, computed per pixel from the twenty face planes.
+export function initGlass() {
+  const DATA = window.ROOF_DATA && window.ROOF_DATA.glass;
+  if (!DATA) return;
+  const root = document.getElementById('glass-viewer');
+  const E = [0, 1, 2, 3, 4].map(k => [Math.cos(2 * Math.PI * k / 5), Math.sin(2 * Math.PI * k / 5)]);
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+  // ---------------- the glow of the floor ----------------
+  const GRADS = {
+    red: { r: [2, 14, 100, 101], c: [[1, 0.97, 0.92], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03]] },
+    sunset: { r: [1.5, 5.5, 10.5, 17], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
+  };
+  const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
+  let grad = GRADS.sunset, upMode = 'copy', shape = 'ico';
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function emission(x, y) {
+    const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
+    let c = grad.c[0];
+    for (let i = 0; i < 3; i++) { const t = sstep(grad.r[i], grad.r[i + 1], r); c = c.map((v, k) => v + (grad.c[i + 1][k] - v) * t); }
+    return c.map(v => v * f);
+  }
+
+  // ---------------- geometry: the floor and the icosahedra in the upper plane ----------------
+  function buildScene(P) {
+    const lam = 0.5, t = DATA.tiles, n = t.length, key = K => K.join(',');
+    const pos = K => [K[0] * E[0][0] + K[1] * E[1][0] + K[2] * E[2][0] + K[3] * E[3][0] + K[4] * E[4][0],
+      K[0] * E[0][1] + K[1] * E[1][1] + K[2] * E[2][1] + K[3] * E[3][1] + K[4] * E[4][1], lam * (K[0] + K[1] + K[2] + K[3] + K[4])];
+    const add = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]++; return L; };
+    const sub = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]--; return L; };
+    const tiles = new Set(), floor = [];
+    let zsum = 0;
+    for (let i = 0; i < n; i++) {
+      const q = t[i], r = q[5], s = q[6], K0 = q.slice(0, 5);
+      tiles.add(key(K0) + ':' + Math.min(r, s) + ':' + Math.max(r, s));
+      floor.push({ K: [K0, add(K0, r), add(K0, r, s), add(K0, s)], kind: 0 });
+      zsum += pos(K0)[2];
+    }
+    const zf = zsum / n;
+    const has = (K, j, k) => tiles.has(key(K) + ':' + Math.min(j, k) + ':' + Math.max(j, k));
+    const seen = new Set(), decagons = [];
+    for (const Q of floor) for (const K of Q.K) {
+      const k0 = key(K); if (seen.has(k0)) continue; seen.add(k0);
+      const pit = [0, 1, 2, 3, 4].every(k => has(K, k, (k + 1) % 5) && has(add(K, k), (k + 4) % 5, (k + 1) % 5));
+      const peak = [0, 1, 2, 3, 4].every(k => has(sub(K, k, (k + 1) % 5), k, (k + 1) % 5) && has(sub(K, k, (k + 4) % 5, (k + 1) % 5), (k + 4) % 5, (k + 1) % 5));
+      if (pit || peak) { const p = pos(K); decagons.push({ r: Math.hypot(p[0], p[1]), bottom: pit ? K : K.map(x => x - 1) }); }
+    }
+    const A3 = E.map(e => [e[0], e[1], lam]);
+    const icosahedron = B => {
+      const F = [];
+      for (let j = 0; j < 5; j++) for (let k = j + 1; k < 5; k++) {
+        const nrm = cross(A3[j], A3[k]);
+        for (const sg of [1, -1]) {
+          const base = B.slice();
+          for (let i = 0; i < 5; i++) if (i !== j && i !== k && sg * dot3(A3[i], nrm) > 0) base[i]++;
+          F.push([base, add(base, j), add(base, j, k), add(base, k)]);
+        }
+      }
+      return F;
+    };
+    // The regular icosahedron with the same centre: its twelve corners lie along the six five-fold axes, the five
+    // lifted edge directions a_k = (e_k, 1/2) and the vertical, which all have length sqrt(5)/2.  Scaled by the golden
+    // ratio, its ten corners next to the middle lie straight above the ten corners of the decagon.
+    const TAU = (1 + Math.sqrt(5)) / 2;
+    const regular = B => {
+      const c = pos(B); c[2] += 2.5 * lam;
+      const at = v => [c[0] + TAU * v[0], c[1] + TAU * v[1], c[2] + TAU * v[2]];
+      const U = A3.map(at), L = A3.map(a => at(a.map(x => -x))), T = at([0, 0, Math.sqrt(5) / 2]), Bt = at([0, 0, -Math.sqrt(5) / 2]);
+      const F = [];
+      for (let k = 0; k < 5; k++) {
+        const k1 = (k + 1) % 5, k3 = (k + 3) % 5;
+        F.push([T, U[k], U[k1]], [Bt, L[k1], L[k]], [U[k1], U[k], L[k3]], [L[k], L[k1], U[k3]]);
+      }
+      return F.map(f => f.map(p => p.slice()));
+    };
+    const solid = B => P.shape === 'ico' ? regular(B) : icosahedron(B).map(F => F.map(pos));
+    const quads = [], spheres = [];
+    for (const Q of floor) quads.push({ v: Q.K.map(pos), kind: 0 });
+    for (const D of decagons.filter(D => D.r > 0.1 && D.r < P.rmax)) {
+      const sph = { quads: [] };
+      for (const v of solid(D.bottom.map(x => x + P.steps))) { const Q = { v, kind: 1, tri: v.length === 3, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
+      spheres.push(sph);
+    }
+    const wire = [];
+    for (const D of decagons.filter(D => D.r < 0.1)) for (const v of solid(D.bottom.map(x => x + P.steps))) wire.push(v);
+    const upper = floor.map(Q => Q.K.map(K => pos(K.map(x => x + P.steps))));
+    for (const Q of quads) for (const p of Q.v) p[2] -= zf;
+    for (const W of wire.concat(upper)) for (const p of W) p[2] -= zf;
+    for (const S of spheres) { const P3 = S.quads.flatMap(R => R.v); S.c = [0, 1, 2].map(k => P3.reduce((s, p) => s + p[k], 0) / P3.length); }
+    for (const Q of quads) {
+      const a = Q.v[0], b = Q.v[1], d = Q.tri ? Q.v[2] : Q.v[3], A = b.map((x, k) => x - a[k]), B = d.map((x, k) => x - a[k]);
+      let N = cross(A, B); const l = Math.hypot(...N); N = N.map(x => x / l);
+      Q.cen = [0, 1, 2].map(k => Q.tri ? (Q.v[0][k] + Q.v[1][k] + Q.v[2][k]) / 3 : (Q.v[0][k] + Q.v[2][k]) / 2);
+      if (Q.kind === 0 ? N[2] < 0 : dot3(N, Q.cen.map((x, k) => x - Q.sphere.c[k])) < 0) N = N.map(x => -x);
+      Q.N = N; Q.A = A; Q.B = B;
+      Q.rad = Math.max(...Q.v.map(p => Math.hypot(p[0] - Q.cen[0], p[1] - Q.cen[1], p[2] - Q.cen[2])));
+      Q.irr = Q.v.map(() => [0, 0, 0]);
+    }
+    const R = Math.max(...quads.filter(Q => !Q.kind).map(Q => Math.hypot(Q.cen[0], Q.cen[1])));
+    return { quads, spheres, wire, upper, R, nFloor: floor.length };
+  }
+
+  // ---------------- light: the reflector, then one bounce gathered at every corner ----------------
+  function upperLight(scene, mode, z) {
+    if (mode === 'off') return null;
+    if (mode === 'copy') return { z, copy: true, k: FLOOR_MEAN, half: 1.6 * scene.R };
+    return ceiling(scene, z, 0.8);
+  }
+  function ceiling(scene, z, rho, n = 48) {
+    const R = scene.R, half = 1.6 * R, L = new Float32Array(3 * n * n), fs = [], m = 70, dA = (2 * R / m) ** 2;
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
+      const x = -R + (i + 0.5) * 2 * R / m, y = -R + (j + 0.5) * 2 * R / m;
+      if (Math.hypot(x, y) < R) fs.push([x, y, emission(x, y).map(v => v * FLOOR_MEAN)]);
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const X = -half + i * 2 * half / (n - 1), Y = -half + j * 2 * half / (n - 1), Ev = [0, 0, 0];
+      for (const [x, y, em] of fs) { const d2 = (X - x) ** 2 + (Y - y) ** 2 + z * z, w = z * z / (d2 * d2) * dA; Ev[0] += em[0] * w; Ev[1] += em[1] * w; Ev[2] += em[2] * w; }
+      for (let c = 0; c < 3; c++) L[3 * (j * n + i) + c] = rho * Ev[c] / Math.PI;
+    }
+    return { z, half, n, L };
+  }
+  function* gather(scene, P) {
+    const { quads } = scene, cell = 2, bins = new Map();
+    quads.forEach((Q, i) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of Q.v) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) {
+        const k = a * 65536 + b; let L = bins.get(k); if (!L) { L = []; bins.set(k, L); } L.push(i);
+      }
+      Q.em = Q.v.map(p => Q.kind === 0 ? emission(p[0], p[1]) : [0, 0, 0]);
+    });
+    const fan = NR => { const D = []; for (let k = 0; k < NR; k++) { const u = (k + 0.5) / NR, r = Math.sqrt(u), ph = k * 2.399963; D.push([r * Math.cos(ph), r * Math.sin(ph), Math.sqrt(1 - u)]); } return D; };
+    const dirsGlass = fan(64), dirsFloor = fan(16);
+    const reach = 7, stamp = new Int32Array(quads.length).fill(-1), C = P.ceil;
+    let rayId = 0;
+    function trace(Pt, d, self) {
+      let best = Infinity, hit = -1, hu = 0, hv = 0;
+      rayId++;
+      for (let s = 0; s <= reach; s += cell * 0.4) {
+        const L = bins.get(Math.floor((Pt[0] + s * d[0]) / cell) * 65536 + Math.floor((Pt[1] + s * d[1]) / cell));
+        if (L) for (const j of L) {
+          if (j === self || stamp[j] === rayId) continue;
+          stamp[j] = rayId;
+          const Q = quads[j], o0 = Q.cen[0] - Pt[0], o1 = Q.cen[1] - Pt[1], o2 = Q.cen[2] - Pt[2], tc = o0 * d[0] + o1 * d[1] + o2 * d[2];
+          if (tc < -Q.rad || o0 * o0 + o1 * o1 + o2 * o2 - tc * tc > Q.rad * Q.rad) continue;
+          const A = Q.A, B = Q.B, R0 = Pt[0] - Q.v[0][0], R1 = Pt[1] - Q.v[0][1], R2 = Pt[2] - Q.v[0][2], d0 = -d[0], d1 = -d[1], d2 = -d[2];
+          const det = A[0] * (B[1] * d2 - B[2] * d1) - B[0] * (A[1] * d2 - A[2] * d1) + d0 * (A[1] * B[2] - A[2] * B[1]);
+          if (Math.abs(det) < 1e-12) continue;
+          const a = (R0 * (B[1] * d2 - B[2] * d1) - B[0] * (R1 * d2 - R2 * d1) + d0 * (R1 * B[2] - R2 * B[1])) / det;
+          if (a < 0 || a > 1) continue;
+          const b = (A[0] * (R1 * d2 - R2 * d1) - R0 * (A[1] * d2 - A[2] * d1) + d0 * (A[1] * R2 - A[2] * R1)) / det;
+          if (b < 0 || b > (Q.tri ? 1 - a : 1)) continue;
+          const tt = (A[0] * (B[1] * R2 - B[2] * R1) - B[0] * (A[1] * R2 - A[2] * R1) + R0 * (A[1] * B[2] - A[2] * B[1])) / det;
+          if (tt > 1e-5 && tt < best) { best = tt; hit = j; hu = a; hv = b; }
+        }
+        if (hit >= 0 && best < s - cell) break;
+      }
+      if (hit >= 0) {
+        if (quads[hit].kind) return [0, 0, 0];
+        const em = quads[hit].em;
+        return [0, 1, 2].map(k => (1 - hu) * (1 - hv) * em[0][k] + hu * (1 - hv) * em[1][k] + hu * hv * em[2][k] + (1 - hu) * hv * em[3][k]);
+      }
+      if (d[2] < 0) {
+        const tt = -Pt[2] / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
+        return Math.hypot(x, y) < scene.R ? emission(x, y) : [0, 0, 0];
+      }
+      if (C && C.copy) {
+        const tt = (C.z - Pt[2]) / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
+        return Math.hypot(x, y) < scene.R ? emission(x, y).map(v => v * C.k) : [0.012, 0.014, 0.02];
+      }
+      if (C) {
+        const tt = (C.z - Pt[2]) / d[2], gx = (Pt[0] + tt * d[0] + C.half) / (2 * C.half) * (C.n - 1), gy = (Pt[1] + tt * d[1] + C.half) / (2 * C.half) * (C.n - 1);
+        if (gx >= 0 && gy >= 0 && gx <= C.n - 1 && gy <= C.n - 1) {
+          const i0 = Math.min(C.n - 2, Math.floor(gx)), j0 = Math.min(C.n - 2, Math.floor(gy)), fx = gx - i0, fy = gy - j0, out = [0, 0, 0];
+          for (let c = 0; c < 3; c++) {
+            const g = (i, j) => C.L[3 * (j * C.n + i) + c];
+            out[c] = (1 - fx) * (1 - fy) * g(i0, j0) + fx * (1 - fy) * g(i0 + 1, j0) + (1 - fx) * fy * g(i0, j0 + 1) + fx * fy * g(i0 + 1, j0 + 1);
+          }
+          return out;
+        }
+      }
+      return [0.012, 0.014, 0.02];
+    }
+    for (let qi = 0; qi < quads.length; qi++) {
+      const Q = quads[qi], N = Q.N;
+      let tx = -N[1], ty = N[0], tz = 0;
+      if (Math.abs(N[2]) > 0.999) { tx = 1; ty = 0; }
+      const tl = Math.hypot(tx, ty, tz); tx /= tl; ty /= tl; tz /= tl;
+      const bx = N[1] * tz - N[2] * ty, by = N[2] * tx - N[0] * tz, bz = N[0] * ty - N[1] * tx;
+      const dirs = Q.kind ? dirsGlass : dirsFloor, NR = dirs.length;
+      const D = dirs.map(([p, q, r]) => [p * tx + q * bx + r * N[0], p * ty + q * by + r * N[1], p * tz + q * bz + r * N[2]]);
+      Q.irr = Q.v.map(p => {
+        const Pt = [0, 1, 2].map(k => p[k] + 0.04 * (Q.cen[k] - p[k]) + 1e-3 * N[k]), acc = [0, 0, 0];
+        for (const d of D) { const L = trace(Pt, d, qi); acc[0] += L[0]; acc[1] += L[1]; acc[2] += L[2]; }
+        return acc.map(x => x / NR);
+      });
+      yield qi;
+    }
+  }
+
+  // ---------------- WebGL ----------------
+  const canvas = document.getElementById('gs-canvas'), statusEl = document.getElementById('gs-status');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+  if (!gl) statusEl.textContent = 'This viewer needs WebGL, which this browser does not offer.';
+  const DERIV = gl && !!gl.getExtension('OES_standard_derivatives');
+  const HEAD = (DERIV ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' : '') + 'precision highp float;\n';
+  const SEAM = `
+    float seamOf(vec2 uv) {
+    #ifdef DERIV
+      vec2 px = min(uv, 1.0 - uv) / max(fwidth(uv), vec2(1e-5)); return 1.0 - smoothstep(0.0, 0.8, min(px.x, px.y));
+    #else
+      vec2 e = min(uv, 1.0 - uv); return 1.0 - smoothstep(0.0, 0.015, min(e.x, e.y));
+    #endif
+    }
+    vec3 tone(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    float bl(vec4 c, vec2 uv) { return mix(mix(c.x, c.y, uv.x), mix(c.w, c.z, uv.x), uv.y); }`;
+  const VCAM = `
+    uniform vec3 Rw, Uw, Cw, eye; uniform vec2 Pj, Zr; uniform float persp;
+    vec4 project(vec3 p) {
+      vec3 e = p - eye; float zv = -dot(e, Cw), x = dot(e, Rw), y = dot(e, Uw);
+      vec4 a = vec4(Pj.x * x, Pj.y * y, (Zr.x + Zr.y) / (Zr.y - Zr.x) * zv - 2.0 * Zr.x * Zr.y / (Zr.y - Zr.x), zv);
+      vec4 b = vec4(Pj.x * x, Pj.y * y, 2.0 * (zv - Zr.x) / (Zr.y - Zr.x) - 1.0, 1.0);
+      return mix(b, a, persp);
+    }`;
+  function program(vs, fs) {
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+    const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    const u = {}, a = {};
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, nm); }
+    for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const nm = gl.getActiveAttrib(p, i).name; a[nm] = gl.getAttribLocation(p, nm); }
+    return { p, u, a };
+  }
+  const PF = gl && program(`attribute vec3 p; attribute vec2 uv; attribute vec4 cr, cg, cb; varying vec2 vuv; varying vec4 vr, vg, vb;${VCAM}
+    void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; }`,
+    HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; uniform float exposure;${SEAM}
+    void main() { vec3 col = vec3(bl(vr, vuv), bl(vg, vuv), bl(vb, vuv)) * (1.0 - 0.35 * seamOf(vuv));
+      gl_FragColor = vec4(pow(tone(col * exposure), vec3(1.0 / 2.2)), 1.0); }`);
+  const PL = gl && program(`attribute vec3 p;${VCAM} void main() { gl_Position = project(p); }`,
+    'precision mediump float; uniform vec4 col; void main() { gl_FragColor = col; }');
+  const PG = gl && program(`attribute vec3 p, nrm, cen; attribute vec2 uv; attribute vec4 cr, cg, cb; attribute float tri;
+    varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;${VCAM}
+    void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; vp = p; vn = nrm; vc = cen; vt = tri; }`,
+    HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;
+    uniform vec3 eye, Cw, N[20], tint, gc[4]; uniform float O[20], sigma, exposure, back, persp, F0, gr[4], discR, ceilZ, ceilHalf, upMode, solid;
+    uniform sampler2D ceilTex;${SEAM}
+    // triangles: uv are the barycentric weights of the second and third corner
+    float seamTri(vec2 uv) {
+      float e = min(min(uv.x, uv.y), 1.0 - uv.x - uv.y);
+    #ifdef DERIV
+      return 1.0 - smoothstep(0.0, 0.8, e / max(fwidth(e), 1e-5));
+    #else
+      return 1.0 - smoothstep(0.0, 0.015, e);
+    #endif
+    }
+    float corners(vec4 c) { return vt > 0.5 ? c.x * (1.0 - vuv.x - vuv.y) + c.y * vuv.x + c.z * vuv.y : bl(c, vuv); }
+    vec3 glow(vec2 xy) {
+      float r = length(xy); if (r > discR) return vec3(0.0);
+      vec3 c = gc[0];
+      for (int i = 0; i < 3; i++) c = mix(c, gc[i + 1], smoothstep(gr[i], gr[i + 1], r));
+      return c * ${GI.toFixed(3)} / (1.0 + r * r / ${(FALL * FALL).toFixed(1)}) * ${FLOOR_MEAN.toFixed(3)};
+    }
+    vec3 seenAlong(vec3 p, vec3 d) {
+      if (d.z < -1e-4) return glow(p.xy - d.xy * p.z / d.z);
+      if (upMode > 0.5 && d.z > 1e-4) { vec2 q = p.xy + d.xy * (ceilZ - p.z) / d.z;
+        if (upMode > 1.5) return glow(q);
+        vec2 st = q / (2.0 * ceilHalf) + 0.5;
+        if (st.x > 0.0 && st.y > 0.0 && st.x < 1.0 && st.y < 1.0) return texture2D(ceilTex, st).rgb * 0.5; }
+      return vec3(0.012, 0.014, 0.02);
+    }
+    void main() {
+      vec3 d = normalize(mix(-Cw, vp - eye, persp));
+      float front = dot(vn, d) < 0.0 ? 1.0 : 0.0;
+      if (front + back != 1.0) discard;
+      float seam = vt > 0.5 ? seamTri(vuv) : seamOf(vuv);
+      if (back > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - 0.5 * seam); return; }
+      float t = 1e3; vec3 r = vp - vc;
+      for (int i = 0; i < 20; i++) { float dn = dot(N[i], d); if (dn > 1e-4) t = min(t, (O[i] - dot(N[i], r)) / dn); }
+      vec3 T = exp(-sigma * tint * max(t, 0.0)) * (1.0 - solid);   // solid: from 90 % on, the rims close too
+      float c = max(-dot(vn, d), 0.0), F = F0 + (1.0 - F0) * pow(1.0 - c, 5.0);
+      vec3 own = vec3(corners(vr), corners(vg), corners(vb)) * (1.0 - F) + 0.6 * F * seenAlong(vp, reflect(d, vn));
+      own *= 1.0 - 0.35 * seam;
+      gl_FragColor = vec4(pow(tone(own * exposure), vec3(1.0 / 2.2)), dot(pow(T, vec3(1.0 / 2.2)), vec3(1.0 / 3.0)) * (1.0 - 0.35 * seam));
+    }`);
+
+  const EXPOSURE = 0.6, FLOOR_ALB = 0.6, GLASS_SCATTER = 0.07;
+  let scene = null, P = null, bufs = {}, job = null, ceilTex = null, sphereNO = null;
+  const view = { az: -90, el: 90, zoom: 1, persp: 0 };
+  const T6 = [0, 1, 2, 0, 2, 3], UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  function buffer(name, arr) { if (!bufs[name]) bufs[name] = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW); }
+  function useAttribs(prog, list) {
+    for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+    for (const [nm, buf, size] of list) { const l = prog.a[nm]; if (l === undefined || l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[buf]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
+  }
+  function uploadGeometry() {
+    const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
+    const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor);
+    const gp = new Float32Array(18 * m), gn = new Float32Array(18 * m), gc = new Float32Array(18 * m), guv = new Float32Array(12 * m), gt = new Float32Array(6 * m);
+    const T3 = [0, 1, 2, 0, 2, 2], UV3 = [[0, 0], [1, 0], [0, 1]];
+    quads.forEach((Q, i) => {
+      for (let k = 0; k < 6; k++) {
+        const j = T6[k];
+        if (i < nFloor) { const v = 6 * i + k; fp.set(Q.v[j], 3 * v); fuv.set(UV[j], 2 * v); }
+        else {
+          const v = 6 * (i - nFloor) + k, jj = Q.tri ? T3[k] : j;
+          gp.set(Q.v[jj], 3 * v); gn.set(Q.N, 3 * v); gc.set(Q.sphere.c, 3 * v); guv.set(Q.tri ? UV3[jj] : UV[j], 2 * v); gt[v] = Q.tri ? 1 : 0;
+        }
+      }
+    });
+    buffer('fp', fp); buffer('fuv', fuv); buffer('gp', gp); buffer('gn', gn); buffer('gc', gc); buffer('guv', guv); buffer('gt', gt);
+    const lines = [];
+    const pushEdges = F => { for (let k = 0; k < F.length; k++) lines.push(...F[k], ...F[(k + 1) % F.length]); };
+    scene.wire.forEach(pushEdges); scene.nWire = lines.length / 3;
+    scene.upper.forEach(pushEdges); scene.nUpper = lines.length / 3 - scene.nWire;
+    buffer('lines', new Float32Array(lines));
+    if (scene.spheres.length) {
+      const s0 = scene.spheres[0], NRM = [], OFF = [];
+      for (const Q of s0.quads) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
+      sphereNO = { NRM, OFF };
+    }
+  }
+  function uploadLight() {
+    const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
+    const f = [0, 1, 2].map(() => new Float32Array(24 * nFloor)), g = [0, 1, 2].map(() => new Float32Array(24 * m));
+    const lamp = [0, 0, -LAMP];
+    quads.forEach((Q, i) => {
+      let L;
+      if (i < nFloor) L = Q.v.map((p, k) => {
+        const l = [p[0] - lamp[0], p[1] - lamp[1], p[2] - lamp[2]], ll = Math.hypot(...l), c = Math.max(0, dot3(Q.N, l) / ll);
+        const e = emission(p[0], p[1]).map(x => x * (1 - TRANS + TRANS * c * c));
+        return [0, 1, 2].map(c2 => e[c2] + FLOOR_ALB * Q.irr[k][c2]);
+      });
+      else L = Q.irr.map(x => x.map(v => GLASS_SCATTER * v));
+      const arr = i < nFloor ? f : g, base = i < nFloor ? i : i - nFloor;
+      for (let k = 0; k < 6; k++) for (let c = 0; c < 3; c++) arr[c].set(L.map(x => x[c]).concat([0, 0, 0]).slice(0, 4), 4 * (6 * base + k));
+    });
+    buffer('fr', f[0]); buffer('fg', f[1]); buffer('fb', f[2]); buffer('gr', g[0]); buffer('gg', g[1]); buffer('gb', g[2]);
+    // the reflector as a texture for the reflections in the glass
+    if (P.ceil && !P.ceil.copy) {
+      const C = P.ceil, px = new Uint8Array(4 * C.n * C.n);
+      for (let i = 0; i < C.n * C.n; i++) for (let c = 0; c < 3; c++) px[4 * i + c] = Math.min(255, Math.round(255 * 2 * C.L[3 * i + c]));
+      if (!ceilTex) ceilTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, ceilTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, C.n, C.n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
+  }
+
+  function camera(w, h) {
+    const a = view.az * Math.PI / 180, b = view.el * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    const Rw = [ca, -sa, 0], Uw = [sa * sb, ca * sb, cb], Cw = [-sa * cb, -ca * cb, sb];
+    const Rv = 16, s = view.zoom * Math.min(w, h) / (2 * Rv);          // pixels per unit at the centre
+    const D = view.persp ? 3.2 * Rv / view.zoom : 400;
+    const eye = Cw.map(c => c * D), Rbig = Math.hypot(scene.R, 12);
+    const near = Math.max(0.2, D - Rbig), far = D + Rbig;
+    const f = view.persp ? s * D : s;
+    return { Rw, Uw, Cw, eye, D, near, far, Pj: [2 * f / w, 2 * f / h] };
+  }
+  function setCam(prog, cam) {
+    const u = prog.u;
+    gl.uniform3fv(u.Rw, cam.Rw); gl.uniform3fv(u.Uw, cam.Uw); gl.uniform3fv(u.Cw, cam.Cw); gl.uniform3fv(u.eye, cam.eye);
+    gl.uniform2fv(u.Pj, cam.Pj); gl.uniform2f(u.Zr, cam.near, cam.far); gl.uniform1f(u.persp, view.persp);
+  }
+  let raf = 0;
+  const request = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
+  function render() {
+    if (!gl || !scene) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
+    const cam = camera(w, h);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.035, 0.043, 0.063, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+    // the floor
+    gl.useProgram(PF.p); setCam(PF, cam); gl.uniform1f(PF.u.exposure, EXPOSURE);
+    useAttribs(PF, [['p', 'fp', 3], ['uv', 'fuv', 2], ['cr', 'fr', 4], ['cg', 'fg', 4], ['cb', 'fb', 4]]);
+    gl.drawArrays(gl.TRIANGLES, 0, 6 * scene.nFloor);
+    // lines: the transparent icosahedron in the centre, and optionally every tile of the upper plane
+    gl.useProgram(PL.p); setCam(PL, cam); useAttribs(PL, [['p', 'lines', 3]]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, 0.9); gl.drawArrays(gl.LINES, 0, scene.nWire);
+    if (document.getElementById('gs-outline').checked) { gl.uniform4f(PL.u.col, 0.95, 0.95, 1.0, 0.22); gl.drawArrays(gl.LINES, scene.nWire, scene.nUpper); }
+    // the glass, sphere by sphere from the back to the front: first the far side, then the near side
+    if (scene.spheres.length) {
+      gl.useProgram(PG.p); setCam(PG, cam);
+      const u = PG.u;
+      gl.uniform3fv(u.N, sphereNO.NRM); gl.uniform1fv(u.O, sphereNO.OFF);
+      const o = Math.min(+document.getElementById('gs-opacity').value / 100, 0.999), w = Math.min(1, Math.max(0, (o - 0.9) / 0.0999));
+      gl.uniform1f(u.sigma, -Math.log(1 - o)); gl.uniform3f(u.tint, 1, 1.08, 1.2); gl.uniform1f(u.solid, w * w * (3 - 2 * w));
+      gl.uniform1f(u.exposure, EXPOSURE); gl.uniform1f(u.F0, 0.04);
+      gl.uniform3fv(u.gc, grad.c.flat()); gl.uniform1fv(u.gr, grad.r); gl.uniform1f(u.discR, scene.R);
+      gl.uniform1f(u.ceilZ, P.ceil ? P.ceil.z : 0); gl.uniform1f(u.ceilHalf, P.ceil ? P.ceil.half : 1);
+      gl.uniform1f(u.upMode, !P.ceil ? 0 : P.ceil.copy ? 2 : 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ceilTex); gl.uniform1i(u.ceilTex, 0);
+      useAttribs(PG, [['p', 'gp', 3], ['nrm', 'gn', 3], ['cen', 'gc', 3], ['uv', 'guv', 2], ['cr', 'gr', 4], ['cg', 'gg', 4], ['cb', 'gb', 4], ['tri', 'gt', 1]]);
+      gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
+      const order = scene.spheres.map((S, i) => [i, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
+      for (const [i] of order) for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, 120 * i, 120); }
+    }
+    gl.depthMask(true); gl.disable(gl.BLEND);
+  }
+
+  // ---------------- building and lighting, in slices so that the page stays responsive ----------------
+  const RINGS = [0, 4.5, 8.5, 11.5, 14, 16, 19.5];
+  function settings() {
+    return { steps: +document.getElementById('gs-height').value, rmax: RINGS[+document.getElementById('gs-rings').value], ceilZ: +document.getElementById('gs-up-height').value };
+  }
+  function rebuild() {
+    const S = settings();
+    P = { steps: S.steps, rmax: S.rmax, shape };
+    scene = buildScene(P);
+    P.ceil = upperLight(scene, upMode, S.ceilZ);
+    uploadGeometry(); uploadLight(); request();
+    relight();
+  }
+  function relight() {
+    if (job) job.cancelled = true;
+    const me = job = { it: gather(scene, P), cancelled: false };
+    const total = scene.quads.length;
+    let last = 0;
+    function slice() {
+      if (me.cancelled) return;
+      const t0 = performance.now();
+      let r;
+      while (performance.now() - t0 < 24) { r = me.it.next(); if (r.done) break; }
+      if (r && r.done) { uploadLight(); request(); statusEl.textContent = `${scene.spheres.length} glass icosahedra.`; job = null; return; }
+      const done = r.value + 1;
+      statusEl.textContent = `Computing the light: ${Math.round(100 * done / total)} %`;
+      if (performance.now() - last > 400) { uploadLight(); request(); last = performance.now(); }
+      setTimeout(slice, 0);
+    }
+    slice();
+  }
+
+  // ---------------- controls ----------------
+  function pressGroup(attr, val) { root.querySelectorAll(`[data-${attr}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[attr] === String(val) ? 'true' : 'false')); }
+  root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.view === 'top') Object.assign(view, { az: -90, el: 90, zoom: 1 }); else Object.assign(view, { az: -90, el: 38, zoom: 1.1 });
+    pressGroup('view', b.dataset.view); request();
+  }));
+  root.querySelectorAll('[data-proj]').forEach(b => b.addEventListener('click', () => { view.persp = +b.dataset.proj; pressGroup('proj', b.dataset.proj); request(); }));
+  root.querySelectorAll('[data-grad]').forEach(b => b.addEventListener('click', () => {
+    grad = GRADS[b.dataset.grad]; pressGroup('grad', b.dataset.grad);
+    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value); uploadLight(); request(); relight();
+  }));
+  const readouts = () => {
+    document.getElementById('gs-opacity-v').textContent = document.getElementById('gs-opacity').value + ' %';
+    document.getElementById('gs-height-v').textContent = document.getElementById('gs-height').value;
+    const nr = +document.getElementById('gs-rings').value;
+    document.getElementById('gs-rings-v').textContent = nr;
+    const c = +document.getElementById('gs-up-height').value;
+    document.getElementById('gs-up-height-v').textContent = c;
+  };
+  document.getElementById('gs-opacity').addEventListener('input', () => { readouts(); request(); });
+  for (const id of ['gs-height', 'gs-rings', 'gs-up-height']) {
+    let timer = 0;
+    document.getElementById(id).addEventListener('input', () => { readouts(); clearTimeout(timer); timer = setTimeout(rebuild, 120); });
+  }
+  document.getElementById('gs-outline').addEventListener('change', request);
+  root.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => { shape = b.dataset.shape; pressGroup('shape', shape); rebuild(); }));
+  root.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
+    upMode = b.dataset.up; pressGroup('up', upMode);
+    document.getElementById('gs-up-height').disabled = upMode === 'off';
+    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value); uploadLight(); request(); relight();
+  }));
+
+  const pointers = new Map();
+  let drag = null, pinch = null;
+  const local = ev => { const r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+  canvas.addEventListener('pointerdown', ev => {
+    canvas.setPointerCapture(ev.pointerId); pointers.set(ev.pointerId, local(ev));
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; drag = null; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); return; }
+    drag = [ev.clientX, ev.clientY, view.az, view.el];
+  });
+  canvas.addEventListener('pointermove', ev => {
+    if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, local(ev));
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d > 0) { view.zoom = Math.max(0.5, Math.min(8, view.zoom * d / pinch)); pinch = d; request(); }
+      return;
+    }
+    if (!drag) return;
+    view.az = drag[2] - (ev.clientX - drag[0]) * 0.4;
+    view.el = Math.max(6, Math.min(90, drag[3] + (ev.clientY - drag[1]) * 0.3));
+    pressGroup('view', view.el > 89 ? 'top' : 'none'); request();
+  });
+  const up = ev => { pointers.delete(ev.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) drag = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', ev => {
+    if (!(ev.ctrlKey || document.activeElement === canvas)) return;
+    ev.preventDefault();
+    view.zoom = Math.max(0.5, Math.min(8, view.zoom * Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0015)))); request();
+  }, { passive: false });
+  canvas.addEventListener('dblclick', () => { view.zoom = 1; request(); });
+  canvas.addEventListener('keydown', ev => {
+    const m = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[ev.key];
+    if (m) { ev.preventDefault(); view.az += m[0]; view.el = Math.max(6, Math.min(90, view.el + m[1])); request(); }
+    const z = { '+': 1.25, '=': 1.25, '-': 0.8 }[ev.key];
+    if (z) { ev.preventDefault(); view.zoom = Math.max(0.5, Math.min(8, view.zoom * z)); request(); }
+  });
+  window.addEventListener('resize', request);
+  if (gl) { readouts(); rebuild(); }
+}

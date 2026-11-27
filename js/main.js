@@ -4,11 +4,12 @@ import { initPentagrid } from './pentagrid.js';
 import { initFifth, initLadder, initLimit } from './fifth.js';
 import { initPainter } from './painter.js';
 import { initRoof } from './roof3d.js';
+import { initGlass } from './glass.js';
 
 // Start each interactive piece when it comes near the screen.
 const lazy = [
   ['two-tiles', initTwoTiles], ['cp-canvas', initCutProject], ['cmp', initCompare], ['pg-grid', initPentagrid], ['fd-canvas', initFifth],
-  ['ladder', initLadder], ['lim-pent', initLimit], ['pt-canvas', initPainter], ['roof-canvas', initRoof],
+  ['ladder', initLadder], ['lim-pent', initLimit], ['pt-canvas', initPainter], ['roof-canvas', initRoof], ['gs-canvas', initGlass],
 ];
 function start(fn, id) {
   try { fn(); } catch (err) { console.error('could not start', id, err); }
