@@ -2,7 +2,7 @@
 // tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
 // closes into glass balls (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
 // and of a glowing copy of it (or a diffuse reflector) above, gathered once at every corner; the glass dims what
-// lies behind it by exp(-sigma s) over the path s through it.
+// lies behind it by exp(-sigma s) over the path s through it.  Without WebGL a simpler drawing on a 2D canvas.
 export function initGlass() {
   const DATA = window.ROOF_DATA && window.ROOF_DATA.glass;
   if (!DATA) return;
@@ -220,8 +220,8 @@ export function initGlass() {
   const canvas = document.getElementById('gs-canvas'), statusEl = document.getElementById('gs-status');
   let broken = false;
   function problem(msg) { broken = true; console.error('glass viewer:', msg); statusEl.textContent = 'The viewer stopped: ' + msg; }
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
-  if (!gl) statusEl.textContent = 'This viewer needs WebGL, which this browser does not offer.';
+  const gl = window.__noWebGL ? null : canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+  const c2d = gl ? null : canvas.getContext('2d');                  // without WebGL: a simpler drawing, tile by tile
   const DERIV = gl && !!gl.getExtension('OES_standard_derivatives');
   const HEAD = (DERIV ? '#extension GL_OES_standard_derivatives : enable\n#define DERIV 1\n' : '') + 'precision highp float;\n';
   const SEAM = `
@@ -314,6 +314,12 @@ export function initGlass() {
     for (const [nm, buf, size] of list) { const l = prog.a[nm]; if (l === undefined || l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[buf]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
   }
   function uploadGeometry() {
+    if (scene.spheres.length) {
+      const s0 = scene.spheres[0], NRM = [], OFF = [];
+      for (const Q of s0.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
+      sphereNO = { NRM, OFF };
+    }
+    if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
     const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor);
     const gp = new Float32Array(18 * m), gn = new Float32Array(18 * m), gc = new Float32Array(18 * m), guv = new Float32Array(12 * m), gt = new Float32Array(6 * m);
@@ -334,13 +340,9 @@ export function initGlass() {
     scene.wire.forEach(pushEdges); scene.nWire = lines.length / 3;
     scene.upper.forEach(pushEdges); scene.nUpper = lines.length / 3 - scene.nWire;
     buffer('lines', new Float32Array(lines));
-    if (scene.spheres.length) {
-      const s0 = scene.spheres[0], NRM = [], OFF = [];
-      for (const Q of s0.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
-      sphereNO = { NRM, OFF };
-    }
   }
   function uploadLight() {
+    if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
     const f = [0, 1, 2].map(() => new Float32Array(24 * nFloor)), g = [0, 1, 2].map(() => new Float32Array(24 * m));
     const lamp = [0, 0, -LAMP];
@@ -389,8 +391,74 @@ export function initGlass() {
   let raf = 0;
   const request = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); };
   function render() {
-    if (!gl || !scene || broken) return;
-    try { draw(); } catch (err) { problem(String(err && err.stack || err)); }
+    if (!scene || broken) return;
+    try { if (gl) draw(); else draw2D(); } catch (err) { problem(String(err && err.stack || err)); }
+  }
+
+  // ---- without WebGL: the floor tile by tile from the back, then each ball from the back, its near faces filled
+  // with the share of light that the glass stops (one value per face, from the path through its middle) ----
+  const toDisplay = x => Math.pow(Math.min(1, Math.max(0, x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14))), 1 / 2.2);
+  function glowAt(x, y) { return Math.hypot(x, y) < scene.R ? emission(x, y).map(v => v * FLOOR_MEAN) : [0, 0, 0]; }
+  function draw2D() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); canvas.style.height = h + 'px';
+    const ctx = c2d; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#090b10'; ctx.fillRect(0, 0, w, h);
+    const cam = camera(w, h), { quads, nFloor } = scene;
+    const sp = p => {
+      const e0 = p[0] - cam.eye[0], e1 = p[1] - cam.eye[1], e2 = p[2] - cam.eye[2], zv = -(e0 * cam.Cw[0] + e1 * cam.Cw[1] + e2 * cam.Cw[2]), wv = view.persp ? zv : 1;
+      return [(cam.Pj[0] * (e0 * cam.Rw[0] + e1 * cam.Rw[1] + e2 * cam.Rw[2]) / wv + 1) / 2 * w, (1 - cam.Pj[1] * (e0 * cam.Uw[0] + e1 * cam.Uw[1] + e2 * cam.Uw[2]) / wv) / 2 * h, zv];
+    };
+    const path = pts => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath(); };
+    const rgb = c => `rgb(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])})`;
+    // the floor
+    const lampZ = -LAMP, fl = [];
+    for (let i = 0; i < nFloor; i++) {
+      const Q = quads[i], pts = Q.v.map(sp), L = [0, 0, 0];
+      Q.v.forEach((p, k) => {
+        const l = [p[0], p[1], p[2] - lampZ], ll = Math.hypot(...l), c = Math.max(0, dot3(Q.N, l) / ll), e = emission(p[0], p[1]);
+        for (let ch = 0; ch < 3; ch++) L[ch] += (e[ch] * (1 - TRANS + TRANS * c * c) + FLOOR_ALB * Q.irr[k][ch]) / 4;
+      });
+      fl.push([pts, (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4, L.map(x => toDisplay(x * EXPOSURE))]);
+    }
+    fl.sort((a, b) => b[1] - a[1]);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 0.6;
+    for (const [pts, , col] of fl) { path(pts); ctx.fillStyle = rgb(col); ctx.fill(); ctx.strokeStyle = rgb(col.map(x => x * 0.82)); ctx.stroke(); }
+    // lines: the transparent ball in the centre, and optionally the upper tiling
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(82, 82, 87, 0.9)';
+    for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); }
+    if (document.getElementById('gs-outline').checked) { ctx.strokeStyle = 'rgba(242, 242, 255, 0.22)'; for (const F of scene.upper) { path(F.map(sp)); ctx.stroke(); } }
+    // the glass
+    if (!scene.spheres.length) return;
+    const o = Math.min(+document.getElementById('gs-opacity').value / 100, 0.999), wS = Math.min(1, Math.max(0, (o - 0.9) / 0.0999));
+    const sigma = -Math.log(1 - o), solid = wS * wS * (3 - 2 * wS), tint = [1, 1.08, 1.2], R = (1 + Math.sqrt(5)) / 2;
+    const order = scene.spheres.map(S => [S, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
+    for (const [S] of order) {
+      const faces = S.quads.map(Q => {
+        let d = view.persp ? Q.cen.map((x, k) => x - cam.eye[k]) : cam.Cw.map(x => -x); const dl = Math.hypot(...d); d = d.map(x => x / dl);
+        return { Q, d, front: dot3(Q.N, d) < 0, pts: Q.v.map(sp) };
+      });
+      ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      for (const f of faces) if (!f.front) { path(f.pts); ctx.stroke(); }     // the far side, seen through the glass
+      for (const f of faces) {
+        if (!f.front) continue;
+        const { Q, d } = f, r = Q.cen.map((x, k) => x - S.c[k]);
+        let t = 1e3;
+        if (P.shape === 'ball') { const b = dot3(r, d); t = -b + Math.sqrt(Math.max(b * b - dot3(r, r) + R * R, 0)); }
+        else for (let i = 0; i < 20; i++) { const N = sphereNO.NRM.slice(3 * i, 3 * i + 3), dn = dot3(N, d); if (dn > 1e-4) t = Math.min(t, (sphereNO.OFF[i] - dot3(N, r)) / dn); }
+        const T = tint.map(k => Math.exp(-sigma * k * Math.max(t, 0)) * (1 - solid));
+        const c = Math.max(-dot3(Q.N, d), 0), F = 0.04 + 0.96 * Math.pow(1 - c, 5);
+        const rf = d.map((x, k) => x - 2 * dot3(d, Q.N) * Q.N[k]);
+        let seen = [0.012, 0.014, 0.02];
+        if (rf[2] < -1e-4) seen = glowAt(Q.cen[0] - rf[0] * Q.cen[2] / rf[2], Q.cen[1] - rf[1] * Q.cen[2] / rf[2]);
+        else if (rf[2] > 1e-4 && P.ceil && P.ceil.copy) { const s2 = (P.ceil.z - Q.cen[2]) / rf[2]; seen = glowAt(Q.cen[0] + s2 * rf[0], Q.cen[1] + s2 * rf[1]); }
+        const irr = [0, 1, 2].map(ch => Q.irr.reduce((a, x) => a + x[ch], 0) / Q.irr.length);
+        const own = irr.map((x, ch) => toDisplay((GLASS_SCATTER * x * (1 - F) + 0.6 * F * seen[ch]) * EXPOSURE));
+        const Td = T.reduce((a, x) => a + Math.pow(x, 1 / 2.2), 0) / 3, a = Math.max(1 - Td, 1e-3);
+        ctx.globalAlpha = a; path(f.pts); ctx.fillStyle = rgb(own.map(x => Math.min(1, x / a))); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)'; ctx.stroke();
+      }
+    }
   }
   function draw() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = canvas.parentElement.clientWidth, h = w < 640 ? 380 : Math.round(Math.min(0.6 * w, 600));
@@ -452,7 +520,11 @@ export function initGlass() {
       const t0 = performance.now();
       let r;
       try { while (performance.now() - t0 < 24) { r = me.it.next(); if (r.done) break; } } catch (err) { problem(String(err && err.stack || err)); return; }
-      if (r && r.done) { uploadLight(); request(); statusEl.textContent = `${scene.spheres.length} glass balls.`; job = null; return; }
+      if (r && r.done) {
+        uploadLight(); request(); job = null;
+        statusEl.textContent = `${scene.spheres.length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
+        return;
+      }
       const done = r.value + 1;
       statusEl.textContent = `Computing the light: ${Math.round(100 * done / total)} %`;
       if (performance.now() - last > 400) { uploadLight(); request(); last = performance.now(); }
@@ -528,5 +600,5 @@ export function initGlass() {
     if (z) { ev.preventDefault(); view.zoom = Math.max(0.5, Math.min(8, view.zoom * z)); request(); }
   });
   window.addEventListener('resize', request);
-  if (gl && PF && PL && PG) { try { readouts(); rebuild(); } catch (err) { problem(String(err && err.stack || err)); } }
+  if (!gl || (PF && PL && PG)) { try { readouts(); rebuild(); } catch (err) { problem(String(err && err.stack || err)); } }
 }
