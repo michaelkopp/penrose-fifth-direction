@@ -1,4 +1,5 @@
-// Glass balls over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light; above it the same
+// Glass balls over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof of
+// golden rhombi, or the painter's roof: every rhombus folded along its short diagonal); above it the same
 // tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
 // closes into glass balls (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
 // and of a glowing copy of it (or a diffuse reflector) above, gathered once at every corner; the glass dims what
@@ -36,6 +37,8 @@ export function initGlass() {
   }
   const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
   let grad = GRADS.sunset, upMode = 'copy', shape = 'ball';
+  let roof = 'wieringa';                                      // the glowing floor: Wieringa's roof, or the painter's (folded) roof
+  const FOLD = 0.35;                                          // painter's roof: every corner lowered by FOLD |x_perp|^2
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function emission(x, y) {
     const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
@@ -49,6 +52,25 @@ export function initGlass() {
     const lam = 0.5, t = DATA.tiles, n = t.length, key = K => K.join(',');
     const pos = K => [K[0] * E[0][0] + K[1] * E[1][0] + K[2] * E[2][0] + K[3] * E[3][0] + K[4] * E[4][0],
       K[0] * E[0][1] + K[1] * E[1][1] + K[2] * E[2][1] + K[3] * E[3][1] + K[4] * E[4][1], lam * (K[0] + K[1] + K[2] + K[3] + K[4])];
+    // The painter's roof: the corner K lowered by FOLD |x_perp|^2, x_perp = sum K_k e'_k in the hidden plane (e'_k at
+    // angles 4 pi k / 5).  The lowering is the same for K and K + (1,1,1,1,1), and almost nil at the centres of the
+    // decagons, so the balls keep their places.  It folds every rhombus along its short diagonal.
+    const perp2 = K => {
+      let x = 0, y = 0;
+      for (let k = 0; k < 5; k++) { x += K[k] * Math.cos(4 * Math.PI * k / 5); y += K[k] * Math.sin(4 * Math.PI * k / 5); }
+      return x * x + y * y;
+    };
+    const posR = K => { const p = pos(K); if (P.roof === 'painter') p[2] -= FOLD * perp2(K); return p; };
+    // A rhombus of the floor as drawn: one quad, or (painter's roof) two triangles that meet along the short diagonal,
+    // each listed from the corner opposite that diagonal.  Every face gets corners of its own.
+    const faces = Ks => {
+      const V = Ks.map(posR);
+      if (P.roof !== 'painter') return [{ v: V, tri: false }];
+      const [a, b, c, d] = Ks, r = b.findIndex((x, k) => x !== a[k]), s = d.findIndex((x, k) => x !== a[k]);
+      const fat = E[r][0] * E[s][0] + E[r][1] * E[s][1] > 0;      // acute corner at a: the short diagonal is b-d
+      const T = fat ? [[0, 1, 3], [2, 3, 1]] : [[1, 2, 0], [3, 0, 2]];
+      return T.map(t => ({ v: t.map(i => V[i].slice()), tri: true }));
+    };
     const add = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]++; return L; };
     const sub = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]--; return L; };
     const tiles = new Set(), floor = [];
@@ -105,7 +127,8 @@ export function initGlass() {
       return { c, top: half(phi, 1), bottom: half(phi + Math.PI / 5, -1) };
     };
     const quads = [], spheres = [];
-    for (const Q of floor) quads.push({ v: Q.K.map(pos), kind: 0 });
+    for (const Q of floor) for (const F of faces(Q.K)) quads.push({ v: F.v, kind: 0, tri: F.tri });
+    const nFloor = quads.length;
     for (const D of decagons.filter(D => D.r < P.rmax).sort((a, b) => a.r - b.r)) {
       const sph = { quads: [], centre: D.r < 0.1 };                   // the central ball: clear, or glowing white
       let faces;
@@ -119,7 +142,7 @@ export function initGlass() {
       if (P.shape === 'ball') wire.push(...ball(D).top);                // the painted centre shows only the upper half
       else wire.push(...icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos)));
     }
-    const upper = floor.map(Q => Q.K.map(K => pos(K.map(x => x + P.steps))));
+    const upper = floor.flatMap(Q => faces(Q.K.map(K => K.map(x => x + P.steps))).map(F => F.v));
     for (const Q of quads) for (const p of Q.v) p[2] -= zf;
     for (const W of wire.concat(upper)) for (const p of W) p[2] -= zf;
     for (const S of spheres) { if (S.c) { S.c[2] -= zf; continue; } const P3 = S.quads.flatMap(R => R.v); S.c = [0, 1, 2].map(k => P3.reduce((s, p) => s + p[k], 0) / P3.length); }
@@ -133,7 +156,7 @@ export function initGlass() {
       Q.irr = Q.v.map(() => [0, 0, 0]);
     }
     const R = Math.max(...quads.filter(Q => !Q.kind).map(Q => Math.hypot(Q.cen[0], Q.cen[1])));
-    return { quads, spheres, wire, upper, R, nFloor: floor.length };
+    return { quads, spheres, wire, upper, R, nFloor };
   }
 
   // ---------------- light: the reflector, then one bounce gathered at every corner ----------------
@@ -212,6 +235,7 @@ export function initGlass() {
         if (hit >= 0) {
           if (quads[hit].kind) return [0, 0, 0];
           const em = quads[hit].em;
+          if (quads[hit].tri) return [0, 1, 2].map(k => (1 - hu - hv) * em[0][k] + hu * em[1][k] + hv * em[2][k]);
           return [0, 1, 2].map(k => (1 - hu) * (1 - hv) * em[0][k] + hu * (1 - hv) * em[1][k] + hu * hv * em[2][k] + (1 - hu) * hv * em[3][k]);
         }
         if (d[2] < 0) {
@@ -313,10 +337,23 @@ export function initGlass() {
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const nm = gl.getActiveAttrib(p, i).name; a[nm] = gl.getAttribLocation(p, nm); }
     return { p, u, a };
   }
-  const PF = gl && program(`attribute vec3 p; attribute vec2 uv; attribute vec4 cr, cg, cb; varying vec2 vuv; varying vec4 vr, vg, vb;${VCAM}
-    void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; }`,
-    HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; uniform float exposure;${SEAM}
-    void main() { vec3 col = vec3(bl(vr, vuv), bl(vg, vuv), bl(vb, vuv)) * (1.0 - 0.35 * seamOf(vuv));
+  // The floor: rhombi (uv in the unit square) or, on the painter's roof, triangles (uv the weights of the second and
+  // third corner; the edge between them is the fold along the short diagonal, drawn a little fainter).
+  const PF = gl && program(`attribute vec3 p; attribute vec2 uv; attribute vec4 cr, cg, cb; attribute float tri;
+    varying vec2 vuv; varying vec4 vr, vg, vb; varying float vt;${VCAM}
+    void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; vt = tri; }`,
+    HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; varying float vt; uniform float exposure;${SEAM}
+    float edge(float e) {
+    #ifdef DERIV
+      return 1.0 - smoothstep(0.0, 0.8, e / max(fwidth(e), 1e-5));
+    #else
+      return 1.0 - smoothstep(0.0, 0.015, e);
+    #endif
+    }
+    float corners(vec4 c) { return vt > 0.5 ? c.x * (1.0 - vuv.x - vuv.y) + c.y * vuv.x + c.z * vuv.y : bl(c, vuv); }
+    void main() {
+      float seam = vt > 0.5 ? max(edge(min(vuv.x, vuv.y)), 0.6 * edge(1.0 - vuv.x - vuv.y)) : seamOf(vuv);
+      vec3 col = vec3(corners(vr), corners(vg), corners(vb)) * (1.0 - 0.35 * seam);
       gl_FragColor = vec4(pow(tone(col * exposure), vec3(1.0 / 2.2)), 1.0); }`);
   const PL = gl && program(`attribute vec3 p;${VCAM} void main() { gl_Position = project(p); }`,
     'precision mediump float; uniform vec4 col; void main() { gl_FragColor = col; }');
@@ -421,20 +458,20 @@ export function initGlass() {
     }
     if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
-    const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor);
+    const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor), ft = new Float32Array(6 * nFloor);
     const gp = new Float32Array(18 * m), gn = new Float32Array(18 * m), gc = new Float32Array(18 * m), guv = new Float32Array(12 * m), gt = new Float32Array(6 * m);
     const T3 = [0, 1, 2, 0, 2, 2], UV3 = [[0, 0], [1, 0], [0, 1]];
     quads.forEach((Q, i) => {
       for (let k = 0; k < 6; k++) {
         const j = T6[k];
-        if (i < nFloor) { const v = 6 * i + k; fp.set(Q.v[j], 3 * v); fuv.set(UV[j], 2 * v); }
+        if (i < nFloor) { const v = 6 * i + k, jj = Q.tri ? T3[k] : j; fp.set(Q.v[jj], 3 * v); fuv.set(Q.tri ? UV3[jj] : UV[j], 2 * v); ft[v] = Q.tri ? 1 : 0; }
         else {
           const v = 6 * (i - nFloor) + k, jj = Q.tri ? T3[k] : j;
           gp.set(Q.v[jj], 3 * v); gn.set(Q.N, 3 * v); gc.set(Q.sphere.c, 3 * v); guv.set(Q.tri ? UV3[jj] : UV[j], 2 * v); gt[v] = Q.tri ? 1 : 0;
         }
       }
     });
-    buffer('fp', fp); buffer('fuv', fuv); buffer('gp', gp); buffer('gn', gn); buffer('gc', gc); buffer('guv', guv); buffer('gt', gt);
+    buffer('fp', fp); buffer('fuv', fuv); buffer('ft', ft); buffer('gp', gp); buffer('gn', gn); buffer('gc', gc); buffer('guv', guv); buffer('gt', gt);
     const lines = [];
     const pushEdges = F => { for (let k = 0; k < F.length; k++) lines.push(...F[k], ...F[(k + 1) % F.length]); };
     scene.wire.forEach(pushEdges); scene.nWire = lines.length / 3;
@@ -520,9 +557,9 @@ export function initGlass() {
       Q.v.forEach((p, k) => {
         const l = [p[0], p[1], p[2] - lampZ], ll = Math.hypot(...l), c = Math.max(0, dot3(Q.N, l) / ll), e = emission(p[0], p[1]);
         const b = centreBall0 ? glowNow() * ballLight(p, Q.N, centreBall0.c) : 0;
-        for (let ch = 0; ch < 3; ch++) L[ch] += (e[ch] * (1 - TRANS + TRANS * c * c) + FLOOR_ALB * (Q.irr[k][ch] + b * GLOW_L[ch])) / 4;
+        for (let ch = 0; ch < 3; ch++) L[ch] += (e[ch] * (1 - TRANS + TRANS * c * c) + FLOOR_ALB * (Q.irr[k][ch] + b * GLOW_L[ch])) / Q.v.length;
       });
-      fl.push([pts, (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4, L.map(x => toDisplay(x * EXPOSURE))]);
+      fl.push([pts, pts.reduce((s, p) => s + p[2], 0) / pts.length, L.map(x => toDisplay(x * EXPOSURE))]);
     }
     fl.sort((a, b) => b[1] - a[1]);
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.6;
@@ -592,7 +629,7 @@ export function initGlass() {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
     // the floor
     gl.useProgram(PF.p); setCam(PF, cam); gl.uniform1f(PF.u.exposure, EXPOSURE);
-    useAttribs(PF, [['p', 'fp', 3], ['uv', 'fuv', 2], ['cr', 'fr', 4], ['cg', 'fg', 4], ['cb', 'fb', 4]]);
+    useAttribs(PF, [['p', 'fp', 3], ['uv', 'fuv', 2], ['cr', 'fr', 4], ['cg', 'fg', 4], ['cb', 'fb', 4], ['tri', 'ft', 1]]);
     gl.drawArrays(gl.TRIANGLES, 0, 6 * scene.nFloor);
     // lines: the transparent icosahedron in the centre, and optionally every tile of the upper plane
     gl.useProgram(PL.p); setCam(PL, cam); useAttribs(PL, [['p', 'lines', 3]]);
@@ -615,7 +652,6 @@ export function initGlass() {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ceilTex); gl.uniform1i(u.ceilTex, 0);
       useAttribs(PG, [['p', 'gp', 3], ['nrm', 'gn', 3], ['cen', 'gc', 3], ['uv', 'guv', 2], ['cr', 'gr', 4], ['cg', 'gg', 4], ['cb', 'gb', 4], ['tri', 'gt', 1]]);
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
-      setCam(PL, cam); gl.useProgram(PG.p);
       const order = scene.spheres.map((S, i) => [i, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
       const per = 6 * scene.spheres[0].quads.length, g = glowNow();
       gl.uniform1f(u.glowA, g); gl.uniform1f(u.frost, frostNow()); gl.uniform3fv(u.glowL, GLOW_L);
@@ -645,7 +681,7 @@ export function initGlass() {
   }
   function rebuild() {
     const S = settings();
-    P = { steps: S.steps, rmax: S.rmax, shape };
+    P = { steps: S.steps, rmax: S.rmax, shape, roof };
     scene = buildScene(P);
     P.ceil = upperLight(scene, upMode, S.ceilZ);
     uploadGeometry(); uploadLight(); request();
@@ -778,6 +814,7 @@ export function initGlass() {
   }
   saveBtn.addEventListener('click', savePicture);
   root.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => { shape = b.dataset.shape; pressGroup('shape', shape); rebuild(); }));
+  root.querySelectorAll('[data-roof]').forEach(b => b.addEventListener('click', () => { roof = b.dataset.roof; pressGroup('roof', roof); rebuild(); }));
   root.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
     upMode = b.dataset.up; pressGroup('up', upMode);
     document.getElementById('gs-up-height').disabled = upMode === 'off';
