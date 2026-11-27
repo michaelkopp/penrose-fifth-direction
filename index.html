@@ -301,12 +301,15 @@
         <button type="button" data-up="off" aria-pressed="false">nothing above</button>
       </span>
       <label>at height <input type="range" id="gs-up-height" min="4" max="30" step="1" value="8"><span class="readout" id="gs-up-height-v"></span></label>
+      <label>centre glow <input type="range" id="gs-glow" min="0" max="100" step="1" value="50"><span class="readout" id="gs-glow-v"></span></label>
+      <label>milkiness <input type="range" id="gs-milk" min="0" max="100" step="1" value="40"><span class="readout" id="gs-milk-v"></span></label>
+      <label>frosting <input type="range" id="gs-frost" min="0" max="100" step="1" value="100"><span class="readout" id="gs-frost-v"></span></label>
       <label><input type="checkbox" id="gs-outline"> outline the upper tiling</label>
       <button type="button" class="btn small" id="gs-save">save 4K picture</button>
       <span class="status grow" id="gs-status" aria-live="polite"></span>
     </div>
   </div>
-  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass absorbs over one tile edge; at 100&nbsp;% none comes through. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
+  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass stops over one tile edge; at 100&nbsp;% none comes through. Milkiness is the share of the stopped light that the glass scatters back, so that it shows the colours around it, instead of absorbing it like smoky glass. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. Centre glow turns the clear ball in the middle into a white lamp, which also lights the tiles and balls around it; frosting makes the glass reflect its light softly instead of like a mirror. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
 </figure>
 </section>
 </div>
@@ -334,6 +337,6 @@
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
 <script src="data/roofs.js?v=8d4e46d204"></script>
-<script src="js/site.js?v=b55db3c01a"></script>
+<script src="js/site.js?v=3be4d92020"></script>
 </body>
 </html>

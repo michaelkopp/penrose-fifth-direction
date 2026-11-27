@@ -16,6 +16,24 @@ export function initGlass() {
     red: { r: [4.6, 32, 230, 232], c: [[1, 0.97, 0.92], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03]] },
     sunset: { r: [3.5, 12.5, 24, 39], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
   };
+  const GLOW_L = [5.0, 4.9, 4.6];                              // radiance of the central ball when it glows fully
+  const glowNow = () => +document.getElementById('gs-glow').value / 100;
+  const frostNow = () => +document.getElementById('gs-frost').value / 100;
+  const milkNow = () => +document.getElementById('gs-milk').value / 100;
+  const MILK_MAX = 0.6;                                       // albedo of fully milky glass
+  // Light from the glowing ball of radius tau at a point p with normal n: what a matte surface receives from it
+  // (the cosine law over the disc it covers in the sky), relative to the ball's own brightness.
+  function ballLight(p, n, cc, wrap = 0) {          // wrap > 0: light that also reaches faces turned partly away (frosted glass)
+    const t = [cc[0] - p[0], cc[1] - p[1], cc[2] - p[2]], d = Math.hypot(...t), s = Math.min(1, 1.618 / d);
+    return s * s * Math.max(0, ((t[0] * n[0] + t[1] * n[1] + t[2] * n[2]) / d + wrap) / (1 + wrap));
+  }
+  // The glossy reflection of the ball: the share of a reflection lobe of width w (radians) about the mirrored ray
+  // rd that the ball covers.  A sharp mirror for w -> 0.
+  function ballLobe(p, rd, cc, w) {
+    const t = [cc[0] - p[0], cc[1] - p[1], cc[2] - p[2]], d = Math.hypot(...t), a = Math.asin(Math.min(1, 1.618 / d));
+    const th = Math.acos(Math.max(-1, Math.min(1, (t[0] * rd[0] + t[1] * rd[1] + t[2] * rd[2]) / d)));
+    return a * a / (a * a + w * w) * Math.exp(-th * th / (a * a + w * w));
+  }
   const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
   let grad = GRADS.sunset, upMode = 'copy', shape = 'ball';
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -88,8 +106,8 @@ export function initGlass() {
     };
     const quads = [], spheres = [];
     for (const Q of floor) quads.push({ v: Q.K.map(pos), kind: 0 });
-    for (const D of decagons.filter(D => D.r > 0.1 && D.r < P.rmax).sort((a, b) => a.r - b.r)) {
-      const sph = { quads: [] };
+    for (const D of decagons.filter(D => D.r < P.rmax).sort((a, b) => a.r - b.r)) {
+      const sph = { quads: [], centre: D.r < 0.1 };                   // the central ball: clear, or glowing white
       let faces;
       if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
       else faces = icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos));
@@ -141,7 +159,7 @@ export function initGlass() {
   // several workers at once.  Its source text is handed to each worker.
   function lightCore() {
     const cell = 2, reach = 7, SKY = [0.012, 0.014, 0.02];
-    let quads, R, C, grad, GI, FALL, bins, stamp, rayId = 0, dirsGlass, dirsFloor;
+    let quads, R, C, grad, GI, FALL, glow, GLOW_L, bins, stamp, rayId = 0, dirsGlass, dirsFloor;
     const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     function emission(x, y) {
       const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
@@ -150,8 +168,12 @@ export function initGlass() {
       return c.map(v => v * f);
     }
     const fan = NR => { const D = []; for (let k = 0; k < NR; k++) { const u = (k + 0.5) / NR, r = Math.sqrt(u), ph = k * 2.399963; D.push([r * Math.cos(ph), r * Math.sin(ph), Math.sqrt(1 - u)]); } return D; };
-    function setup(data) {
-      ({ quads, R, C, grad, GI, FALL } = data);
+    function setParams(p) {
+      ({ C, grad, GI, FALL, glow, GLOW_L } = p);
+      for (const Q of quads) Q.em = Q.v.map(v => Q.kind === 0 ? emission(v[0], v[1]) : [0, 0, 0]);
+    }
+    function setup(geom) {
+      ({ quads, R } = geom);
       bins = new Map();
       quads.forEach((Q, i) => {
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -164,7 +186,7 @@ export function initGlass() {
       dirsGlass = fan(32); dirsFloor = fan(10);
     }
     function trace(Pt, d, self) {
-      let best = Infinity, hit = -1, hu = 0, hv = 0;
+      let best = Infinity, hit = -1, hu = 0, hv = 0, tC = Infinity;
       rayId++;
       for (let s = 0; s <= reach; s += cell * 0.4) {
         const L = bins.get(Math.floor((Pt[0] + s * d[0]) / cell) * 65536 + Math.floor((Pt[1] + s * d[1]) / cell));
@@ -181,35 +203,40 @@ export function initGlass() {
           const b = (A[0] * (R1 * d2 - R2 * d1) - R0 * (A[1] * d2 - A[2] * d1) + d0 * (A[1] * R2 - A[2] * R1)) / det;
           if (b < 0 || b > (Q.tri ? 1 - a : 1)) continue;
           const tt = (A[0] * (B[1] * R2 - B[2] * R1) - B[0] * (A[1] * R2 - A[2] * R1) + R0 * (A[1] * B[2] - A[2] * B[1])) / det;
-          if (tt > 1e-5 && tt < best) { best = tt; hit = j; hu = a; hv = b; }
+          if (Q.centre) { if (tt > 1e-5 && tt < tC) tC = tt; }          // passes through the central ball
+          else if (tt > 1e-5 && tt < best) { best = tt; hit = j; hu = a; hv = b; }
         }
         if (hit >= 0 && best < s - cell) break;
       }
-      if (hit >= 0) {
-        if (quads[hit].kind) return [0, 0, 0];
-        const em = quads[hit].em;
-        return [0, 1, 2].map(k => (1 - hu) * (1 - hv) * em[0][k] + hu * (1 - hv) * em[1][k] + hu * hv * em[2][k] + (1 - hu) * hv * em[3][k]);
-      }
-      if (d[2] < 0) {
-        const tt = -Pt[2] / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
-        return Math.hypot(x, y) < R ? emission(x, y) : [0, 0, 0];
-      }
-      if (C && C.copy) {
-        const tt = (C.z - Pt[2]) / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
-        return Math.hypot(x, y) < R ? emission(x, y).map(v => v * C.k) : SKY;
-      }
-      if (C) {
-        const tt = (C.z - Pt[2]) / d[2], gx = (Pt[0] + tt * d[0] + C.half) / (2 * C.half) * (C.n - 1), gy = (Pt[1] + tt * d[1] + C.half) / (2 * C.half) * (C.n - 1);
-        if (gx >= 0 && gy >= 0 && gx <= C.n - 1 && gy <= C.n - 1) {
-          const i0 = Math.min(C.n - 2, Math.floor(gx)), j0 = Math.min(C.n - 2, Math.floor(gy)), fx = gx - i0, fy = gy - j0, out = [0, 0, 0];
-          for (let c = 0; c < 3; c++) {
-            const g = (i, j) => C.L[3 * (j * C.n + i) + c];
-            out[c] = (1 - fx) * (1 - fy) * g(i0, j0) + fx * (1 - fy) * g(i0 + 1, j0) + (1 - fx) * fy * g(i0, j0 + 1) + fx * fy * g(i0 + 1, j0 + 1);
-          }
-          return out;
+      const seen = (() => {
+        if (hit >= 0) {
+          if (quads[hit].kind) return [0, 0, 0];
+          const em = quads[hit].em;
+          return [0, 1, 2].map(k => (1 - hu) * (1 - hv) * em[0][k] + hu * (1 - hv) * em[1][k] + hu * hv * em[2][k] + (1 - hu) * hv * em[3][k]);
         }
-      }
-      return SKY;
+        if (d[2] < 0) {
+          const tt = -Pt[2] / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
+          return Math.hypot(x, y) < R ? emission(x, y) : [0, 0, 0];
+        }
+        if (C && C.copy) {
+          const tt = (C.z - Pt[2]) / d[2], x = Pt[0] + tt * d[0], y = Pt[1] + tt * d[1];
+          return Math.hypot(x, y) < R ? emission(x, y).map(v => v * C.k) : SKY;
+        }
+        if (C) {
+          const tt = (C.z - Pt[2]) / d[2], gx = (Pt[0] + tt * d[0] + C.half) / (2 * C.half) * (C.n - 1), gy = (Pt[1] + tt * d[1] + C.half) / (2 * C.half) * (C.n - 1);
+          if (gx >= 0 && gy >= 0 && gx <= C.n - 1 && gy <= C.n - 1) {
+            const i0 = Math.min(C.n - 2, Math.floor(gx)), j0 = Math.min(C.n - 2, Math.floor(gy)), fx = gx - i0, fy = gy - j0, out = [0, 0, 0];
+            for (let c = 0; c < 3; c++) {
+              const g = (i, j) => C.L[3 * (j * C.n + i) + c];
+              out[c] = (1 - fx) * (1 - fy) * g(i0, j0) + fx * (1 - fy) * g(i0 + 1, j0) + (1 - fx) * fy * g(i0, j0 + 1) + fx * fy * g(i0 + 1, j0 + 1);
+            }
+            return out;
+          }
+        }
+        return SKY;
+      })();
+      // the central ball in front of what the ray meets: it glows and lets the rest of the light through
+      return tC < best && glow > 0 ? seen.map(v => v * (1 - 0.97 * glow)) : seen;
     }
     // faces i0..i1-1: four corners of three colours each (glass faces: once, in the middle, repeated)
     function run(i0, i1) {
@@ -228,23 +255,27 @@ export function initGlass() {
           return acc.map(x => x / NR);
         };
         const o = 12 * (qi - i0);
+        if (Q.centre) continue;                                          // the central ball makes its own light
         if (Q.kind) { const c = at(Q.cen); for (let k = 0; k < 4; k++) out.set(c, o + 3 * k); }
         else Q.v.forEach((p, k) => out.set(at(p), o + 3 * k));
       }
       return out;
     }
-    return { setup, run };
+    return { setup, setParams, run };
   }
+  // Workers: started once and kept.  The geometry is sent to them when it changes, the light parameters with every
+  // computation; a result that belongs to an older computation is dropped.
   const WORKER_SRC = `const core = (${lightCore.toString()})();
-  onmessage = e => { const m = e.data; if (m.setup) core.setup(m.setup); else postMessage({ gen: m.gen, i0: m.i0, i1: m.i1, irr: core.run(m.i0, m.i1) }); };`;
-  let workerURL = null, workersOK = typeof Worker === 'function' && typeof Blob === 'function';
-  function lightData() {
-    for (const Q of scene.quads) Q.em = Q.v.map(p => Q.kind === 0 ? emission(p[0], p[1]) : [0, 0, 0]);
-    return {
-      quads: scene.quads.map(Q => ({ v: Q.v, A: Q.A, B: Q.B, N: Q.N, cen: Q.cen, rad: Q.rad, kind: Q.kind, tri: !!Q.tri, em: Q.em })),
-      R: scene.R, C: P.ceil, grad: { r: grad.r, c: grad.c }, GI, FALL,
-    };
-  }
+  onmessage = e => { const m = e.data;
+    if (m.geom) core.setup(m.geom);
+    else if (m.params) core.setParams(m.params);
+    else postMessage({ gen: m.gen, i0: m.i0, irr: core.run(m.i0, m.i1) }); };`;
+  let workersOK = typeof Worker === 'function' && typeof Blob === 'function', pool = null, lightGen = 0;
+  const lightGeom = () => ({
+    quads: scene.quads.map(Q => ({ v: Q.v, A: Q.A, B: Q.B, N: Q.N, cen: Q.cen, rad: Q.rad, kind: Q.kind, tri: !!Q.tri, centre: !!(Q.sphere && Q.sphere.centre) })),
+    R: scene.R,
+  });
+  const lightParams = () => ({ C: P.ceil, grad: { r: grad.r, c: grad.c }, GI, FALL, glow: glowNow(), GLOW_L });
 
   // ---------------- WebGL ----------------
   const canvas = document.getElementById('gs-canvas'), statusEl = document.getElementById('gs-status');
@@ -263,6 +294,7 @@ export function initGlass() {
     #endif
     }
     vec3 tone(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    #define MILK_MAX 0.6
     float bl(vec4 c, vec2 uv) { return mix(mix(c.x, c.y, uv.x), mix(c.w, c.z, uv.x), uv.y); }`;
   const VCAM = `
     uniform vec3 Rw, Uw, Cw, eye; uniform vec2 Pj, Zr; uniform float persp;
@@ -275,7 +307,7 @@ export function initGlass() {
   function program(vs, fs) {
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) problem('a shader did not compile: ' + gl.getShaderInfoLog(o)); return o; };
     const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { problem('the shaders could not be linked: ' + gl.getProgramInfoLog(p)); return null; }
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!broken) problem('the shaders could not be linked: ' + gl.getProgramInfoLog(p)); return null; }
     const u = {}, a = {};
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, nm); }
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const nm = gl.getActiveAttrib(p, i).name; a[nm] = gl.getAttribLocation(p, nm); }
@@ -292,7 +324,7 @@ export function initGlass() {
     varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;${VCAM}
     void main() { gl_Position = project(p); vuv = uv; vr = cr; vg = cg; vb = cb; vp = p; vn = nrm; vc = cen; vt = tri; }`,
     HEAD + `varying vec2 vuv; varying vec4 vr, vg, vb; varying vec3 vp, vn, vc; varying float vt;
-    uniform vec3 eye, Cw, N[20], tint, gc[4]; uniform float O[20], sigma, exposure, back, persp, F0, gr[4], discR, ceilZ, ceilHalf, upMode, solid, ballR;
+    uniform vec3 eye, Cw, N[20], tint, gc[4]; uniform float O[20], sigma, exposure, back, persp, F0, gr[4], discR, ceilZ, ceilHalf, upMode, solid, ballR, centre, glowA, frost, milk, scatter; uniform vec3 glowL, cc;
     uniform sampler2D ceilTex;${SEAM}
     // triangles: uv are the barycentric weights of the second and third corner
     float seamTri(vec2 uv) {
@@ -309,6 +341,11 @@ export function initGlass() {
       vec3 c = gc[0];
       for (int i = 0; i < 3; i++) c = mix(c, gc[i + 1], smoothstep(gr[i], gr[i + 1], r));
       return c * ${GI.toFixed(3)} / (1.0 + r * r / ${(FALL * FALL).toFixed(1)}) * ${FLOOR_MEAN.toFixed(3)};
+    }
+    // 1 where a ray from p along d meets the central ball (taken as the sphere around it)
+    float meetsCentre(vec3 p, vec3 d) {
+      vec3 o = p - cc; float b = dot(o, d), q = dot(o, o) - 2.618, h = b * b - q;
+      return h > 0.0 && -b + sqrt(h) > 0.0 && q > 0.0 ? 1.0 : 0.0;
     }
     vec3 seenAlong(vec3 p, vec3 d) {
       if (d.z < -1e-4) return glow(p.xy - d.xy * p.z / d.z);
@@ -329,7 +366,35 @@ export function initGlass() {
       else for (int i = 0; i < 20; i++) { float dn = dot(N[i], d); if (dn > 1e-4) t = min(t, (O[i] - dot(N[i], r)) / dn); }
       vec3 T = exp(-sigma * tint * max(t, 0.0)) * (1.0 - solid);   // solid: from 90 % on, the rims close too
       float c = max(-dot(vn, d), 0.0), F = F0 + (1.0 - F0) * pow(1.0 - c, 5.0);
-      vec3 own = vec3(corners(vr), corners(vg), corners(vb)) * (1.0 - F) + 0.6 * F * seenAlong(vp, reflect(d, vn));
+      vec3 rd = reflect(d, vn);
+      // the reflection of the glowing tilings, blurred over a cone that widens with the frosting
+      vec3 t1 = normalize(cross(rd, abs(rd.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0))), t2 = cross(rd, t1);
+      float bw = 0.45 * frost;
+      vec3 env = (seenAlong(vp, rd) + seenAlong(vp, normalize(rd + bw * t1)) + seenAlong(vp, normalize(rd - bw * t1))
+                + seenAlong(vp, normalize(rd + bw * t2)) + seenAlong(vp, normalize(rd - bw * t2))) / 5.0;
+      if (centre > 0.5) {
+        // the central ball: the same faceted glass with a light inside.  The light is brightest where it crosses the
+        // most glass, the glass tints it a little more where it is thick, and every triangle passes it on a little
+        // differently according to how squarely it faces us; on top, the frosted reflection and the seams.
+        float sh = pow(clamp(t / 3.236, 0.0, 1.0), 1.6);               // share of the full path through the middle
+        vec3 inner = glowA * glowL * 0.75 * (0.12 + 0.88 * sh) * (0.4 + 0.6 * c * c) * exp(-0.06 * tint * max(t, 0.0));
+        vec3 lit = (inner + 0.4 * F * env) * (1.0 - 0.35 * seam);
+        gl_FragColor = vec4(pow(tone(lit * exposure), vec3(1.0 / 2.2)), 1.0 - 0.95 * glowA);
+        return;
+      }
+      // the glowing ball: a reflection blurred by the frosting, and matte light on the faces that look at it
+      float lobe = 0.0, diff = 0.0;
+      if (glowA > 0.0) {
+        vec3 tc = cc - vp; float dc = length(tc), sa = min(1.0, 1.618 / dc), a = asin(sa), w = 0.02 + 0.6 * frost;
+        float th = acos(clamp(dot(rd, tc) / dc, -1.0, 1.0));
+        lobe = a * a / (a * a + w * w) * exp(-th * th / (a * a + w * w));
+        // frosted glass scatters light, so faces near the ball brighten even when they do not face it squarely
+        diff = 0.9 * frost * sa * sa * max((dot(vn, tc) / dc + 0.6) / 1.6, 0.0);
+      }
+      // of the light that the glass stops, a share is scattered back out (milky glass), the rest absorbed (smoky glass)
+      float stopped = 1.0 - dot(T, vec3(1.0 / 3.0)), alb = scatter + MILK_MAX * milk * stopped;
+      vec3 own = alb * vec3(corners(vr), corners(vg), corners(vb)) * (1.0 - F) + 0.6 * F * env * (1.0 - 0.97 * glowA * lobe)
+               + (F * lobe + diff) * glowA * glowL;
       own *= 1.0 - 0.35 * seam;
       gl_FragColor = vec4(pow(tone(own * exposure), vec3(1.0 / 2.2)), dot(pow(T, vec3(1.0 / 2.2)), vec3(1.0 / 3.0)) * (1.0 - 0.35 * seam));
     }`);
@@ -380,15 +445,16 @@ export function initGlass() {
     if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
     const f = [0, 1, 2].map(() => new Float32Array(24 * nFloor)), g = [0, 1, 2].map(() => new Float32Array(24 * m));
-    const lamp = [0, 0, -LAMP];
+    const lamp = [0, 0, -LAMP], cb = scene.spheres.find(S => S.centre);
     quads.forEach((Q, i) => {
       let L;
       if (i < nFloor) L = Q.v.map((p, k) => {
         const l = [p[0] - lamp[0], p[1] - lamp[1], p[2] - lamp[2]], ll = Math.hypot(...l), c = Math.max(0, dot3(Q.N, l) / ll);
         const e = emission(p[0], p[1]).map(x => x * (1 - TRANS + TRANS * c * c));
-        return [0, 1, 2].map(c2 => e[c2] + FLOOR_ALB * Q.irr[k][c2]);
+        const b = cb ? glowNow() * ballLight(p, Q.N, cb.c) : 0;
+        return [0, 1, 2].map(c2 => e[c2] + FLOOR_ALB * (Q.irr[k][c2] + b * GLOW_L[c2]));
       });
-      else L = Q.irr.map(x => x.map(v => GLASS_SCATTER * v));
+      else L = Q.irr;
       const arr = i < nFloor ? f : g, base = i < nFloor ? i : i - nFloor;
       for (let k = 0; k < 6; k++) for (let c = 0; c < 3; c++) arr[c].set(L.map(x => x[c]).concat([0, 0, 0]).slice(0, 4), 4 * (6 * base + k));
     });
@@ -448,12 +514,13 @@ export function initGlass() {
     const path = pts => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath(); };
     const rgb = c => `rgb(${Math.round(255 * c[0])},${Math.round(255 * c[1])},${Math.round(255 * c[2])})`;
     // the floor
-    const lampZ = -LAMP, fl = [];
+    const lampZ = -LAMP, fl = [], centreBall0 = scene.spheres.find(S => S.centre);
     for (let i = 0; i < nFloor; i++) {
       const Q = quads[i], pts = Q.v.map(sp), L = [0, 0, 0];
       Q.v.forEach((p, k) => {
         const l = [p[0], p[1], p[2] - lampZ], ll = Math.hypot(...l), c = Math.max(0, dot3(Q.N, l) / ll), e = emission(p[0], p[1]);
-        for (let ch = 0; ch < 3; ch++) L[ch] += (e[ch] * (1 - TRANS + TRANS * c * c) + FLOOR_ALB * Q.irr[k][ch]) / 4;
+        const b = centreBall0 ? glowNow() * ballLight(p, Q.N, centreBall0.c) : 0;
+        for (let ch = 0; ch < 3; ch++) L[ch] += (e[ch] * (1 - TRANS + TRANS * c * c) + FLOOR_ALB * (Q.irr[k][ch] + b * GLOW_L[ch])) / 4;
       });
       fl.push([pts, (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4, L.map(x => toDisplay(x * EXPOSURE))]);
     }
@@ -461,15 +528,31 @@ export function initGlass() {
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.6;
     for (const [pts, , col] of fl) { path(pts); ctx.fillStyle = rgb(col); ctx.fill(); ctx.strokeStyle = rgb(col.map(x => x * 0.82)); ctx.stroke(); }
     // lines: the transparent ball in the centre, and optionally the upper tiling
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(82, 82, 87, 0.9)';
-    for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); }
+    const wire = () => { ctx.lineWidth = 1; ctx.strokeStyle = `rgba(82, 82, 87, ${0.9 - 0.55 * glowNow()})`; for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); } };
+    const centreBall = scene.spheres.find(S => S.centre);
+    if (!centreBall) wire();
     if (document.getElementById('gs-outline').checked) { ctx.strokeStyle = 'rgba(242, 242, 255, 0.22)'; for (const F of scene.upper) { path(F.map(sp)); ctx.stroke(); } }
     // the glass
     if (!scene.spheres.length) return;
     const o = Math.min(+document.getElementById('gs-opacity').value / 100, 0.999), wS = Math.min(1, Math.max(0, (o - 0.9) / 0.0999));
     const sigma = -Math.log(1 - o), solid = wS * wS * (3 - 2 * wS), tint = [1, 1.08, 1.2], R = (1 + Math.sqrt(5)) / 2;
     const order = scene.spheres.map(S => [S, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
+    const g = glowNow();
     for (const [S] of order) {
+      if (S.centre) {                                                  // the central ball, glowing
+        if (g <= 0) { wire(); continue; }
+        const a = 0.95 * g, R = (1 + Math.sqrt(5)) / 2, tint = [1, 1.08, 1.2];
+        for (const Q of S.quads) {
+          let d = view.persp ? Q.cen.map((x, k) => x - cam.eye[k]) : cam.Cw.map(x => -x); const dl = Math.hypot(...d); d = d.map(x => x / dl);
+          if (dot3(Q.N, d) >= 0) continue;
+          const r = Q.cen.map((x, k) => x - S.c[k]), b = dot3(r, d), t = -b + Math.sqrt(Math.max(b * b - dot3(r, r) + R * R, 0));
+          const c = Math.max(-dot3(Q.N, d), 0), sh = Math.pow(Math.min(1, t / 3.236), 1.6);
+          const col = GLOW_L.map((x, k) => toDisplay(x * g * 0.75 * (0.12 + 0.88 * sh) * (0.4 + 0.6 * c * c) * Math.exp(-0.06 * tint[k] * t) * EXPOSURE));
+          ctx.globalAlpha = a; path(Q.v.map(sp)); ctx.fillStyle = rgb(col.map(x => Math.min(1, x / a))); ctx.fill();
+        }
+        wire();
+        continue;
+      }
       const faces = S.quads.map(Q => {
         let d = view.persp ? Q.cen.map((x, k) => x - cam.eye[k]) : cam.Cw.map(x => -x); const dl = Math.hypot(...d); d = d.map(x => x / dl);
         return { Q, d, front: dot3(Q.N, d) < 0, pts: Q.v.map(sp) };
@@ -489,7 +572,10 @@ export function initGlass() {
         if (rf[2] < -1e-4) seen = glowAt(Q.cen[0] - rf[0] * Q.cen[2] / rf[2], Q.cen[1] - rf[1] * Q.cen[2] / rf[2]);
         else if (rf[2] > 1e-4 && P.ceil && P.ceil.copy) { const s2 = (P.ceil.z - Q.cen[2]) / rf[2]; seen = glowAt(Q.cen[0] + s2 * rf[0], Q.cen[1] + s2 * rf[1]); }
         const irr = [0, 1, 2].map(ch => Q.irr.reduce((a, x) => a + x[ch], 0) / Q.irr.length);
-        const own = irr.map((x, ch) => toDisplay((GLASS_SCATTER * x * (1 - F) + 0.6 * F * seen[ch]) * EXPOSURE));
+        const fr = frostNow(), lobe = g > 0 && centreBall ? ballLobe(Q.cen, rf, centreBall.c, 0.02 + 0.6 * fr) : 0;
+        const diff = g > 0 && centreBall ? 0.9 * fr * ballLight(Q.cen, Q.N, centreBall.c, 0.6) : 0;
+        const alb = GLASS_SCATTER + MILK_MAX * milkNow() * (1 - T.reduce((a, x) => a + x, 0) / 3);
+        const own = irr.map((x, ch) => toDisplay((alb * x * (1 - F) + 0.6 * F * seen[ch] * (1 - 0.97 * g * lobe) + (F * lobe + diff) * g * GLOW_L[ch]) * EXPOSURE));
         const Td = T.reduce((a, x) => a + Math.pow(x, 1 / 2.2), 0) / 3, a = Math.max(1 - Td, 1e-3);
         ctx.globalAlpha = a; path(f.pts); ctx.fillStyle = rgb(own.map(x => Math.min(1, x / a))); ctx.fill();
         ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)'; ctx.stroke();
@@ -511,7 +597,9 @@ export function initGlass() {
     // lines: the transparent icosahedron in the centre, and optionally every tile of the upper plane
     gl.useProgram(PL.p); setCam(PL, cam); useAttribs(PL, [['p', 'lines', 3]]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-    gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, 0.9); gl.drawArrays(gl.LINES, 0, scene.nWire);
+    const centreBall = scene.spheres.find(S => S.centre);
+    const wireAlpha = () => 0.9 - 0.55 * glowNow();                  // dark lines on the clear ball, pencil grey on the white
+    if (!centreBall) { gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, wireAlpha()); gl.drawArrays(gl.LINES, 0, scene.nWire); }
     if (document.getElementById('gs-outline').checked) { gl.uniform4f(PL.u.col, 0.95, 0.95, 1.0, 0.22); gl.drawArrays(gl.LINES, scene.nWire, scene.nUpper); }
     // the glass, sphere by sphere from the back to the front: first the far side, then the near side
     if (scene.spheres.length) {
@@ -527,9 +615,25 @@ export function initGlass() {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ceilTex); gl.uniform1i(u.ceilTex, 0);
       useAttribs(PG, [['p', 'gp', 3], ['nrm', 'gn', 3], ['cen', 'gc', 3], ['uv', 'guv', 2], ['cr', 'gr', 4], ['cg', 'gg', 4], ['cb', 'gb', 4], ['tri', 'gt', 1]]);
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
+      setCam(PL, cam); gl.useProgram(PG.p);
       const order = scene.spheres.map((S, i) => [i, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
-      const per = 6 * scene.spheres[0].quads.length;
-      for (const [i] of order) for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, per * i, per); }
+      const per = 6 * scene.spheres[0].quads.length, g = glowNow();
+      gl.uniform1f(u.glowA, g); gl.uniform1f(u.frost, frostNow()); gl.uniform3fv(u.glowL, GLOW_L);
+      gl.uniform1f(u.milk, milkNow()); gl.uniform1f(u.scatter, GLASS_SCATTER); gl.uniform3fv(u.cc, centreBall ? centreBall.c : [0, 0, -1e3]);
+      const glassAttribs = [['p', 'gp', 3], ['nrm', 'gn', 3], ['cen', 'gc', 3], ['uv', 'guv', 2], ['cr', 'gr', 4], ['cg', 'gg', 4], ['cb', 'gb', 4], ['tri', 'gt', 1]];
+      for (const [i] of order) {
+        const S = scene.spheres[i];
+        gl.uniform1f(u.centre, S.centre ? 1 : 0);
+        if (S.centre) {
+          if (g > 0) { gl.uniform1f(u.back, 0); gl.drawArrays(gl.TRIANGLES, per * i, per); }
+          // its outline on top of it, then back to the glass
+          gl.useProgram(PL.p); useAttribs(PL, [['p', 'lines', 3]]); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, wireAlpha()); gl.drawArrays(gl.LINES, 0, scene.nWire);
+          gl.useProgram(PG.p); useAttribs(PG, glassAttribs); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
+          continue;
+        }
+        for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, per * i, per); }
+      }
     }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
@@ -550,52 +654,71 @@ export function initGlass() {
   function lightDone() {
     uploadLight(); request(); job = null;
     if (wantSave) { wantSave = false; setTimeout(savePicture, 50); }
-    statusEl.textContent = `${scene.spheres.length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
+    statusEl.textContent = `${scene.spheres.filter(S => !S.centre).length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
   }
   function relight() {
-    if (job) job.cancel();
-    const data = lightData(), quads = scene.quads, total = quads.length, CHUNK = 200;
-    const me = job = { cancelled: false, workers: [], cancel() { this.cancelled = true; for (const w of this.workers) w.terminate(); } };
+    const gen = ++lightGen, quads = scene.quads, total = quads.length, CHUNK = 200;
+    if (job && job.stop) job.stop();
+    job = { gen };
     let done = 0, last = 0;
     statusEl.textContent = 'Computing light… 0 %';
     const store = (i0, irr) => {
       for (let i = 0; i < irr.length / 12; i++) { const o = 12 * i; quads[i0 + i].irr = [0, 1, 2, 3].map(k => [irr[o + 3 * k], irr[o + 3 * k + 1], irr[o + 3 * k + 2]]); }
       done += irr.length / 12;
       statusEl.textContent = `Computing the light: ${Math.round(100 * done / total)} %`;
-      if (done >= total) { if (!me.cancelled) lightDone(); return; }
+      if (done >= total) { if (gen === lightGen && job && job.gen === gen) lightDone(); return; }
       if (performance.now() - last > 400) { uploadLight(); request(); last = performance.now(); }
     };
-    const ranges = [];
-    for (let a = 0; a < total; a += CHUNK) ranges.push([a, Math.min(total, a + CHUNK)]);
+    const queue = [];
+    for (let a = 0; a < total; a += CHUNK) queue.push([a, Math.min(total, a + CHUNK)]);
     // here, in slices, if workers cannot be used
     const onMainThread = () => {
-      if (me.cancelled) return;
-      for (const w of me.workers) w.terminate();
-      me.workers = []; done = 0;
-      const core = lightCore(); core.setup(data);
-      let next = 0;
+      if (gen !== lightGen) return;
+      done = 0;
+      const core = lightCore(); core.setup(lightGeom()); core.setParams(lightParams());
+      const todo = queue.slice();
+      job.stop = () => { todo.length = 0; };
       (function slice() {
-        if (me.cancelled || broken) return;
+        if (gen !== lightGen || broken) return;
         const t0 = performance.now();
-        try { while (next < ranges.length && performance.now() - t0 < 24) { const [a, b] = ranges[next++]; store(a, core.run(a, b)); } }
+        try { while (todo.length && performance.now() - t0 < 24) { const [a, b] = todo.shift(); store(a, core.run(a, b)); } }
         catch (err) { problem(String(err && err.stack || err)); return; }
-        if (next < ranges.length) setTimeout(slice, 0);
+        if (todo.length) setTimeout(slice, 0);
       })();
     };
     if (!workersOK) { onMainThread(); return; }
     try {
-      if (!workerURL) workerURL = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
-      const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
-      let next = 0;
-      for (let k = 0; k < n; k++) {
-        const w = new Worker(workerURL);
-        const feed = () => { if (next < ranges.length) { const [a, b] = ranges[next++]; w.postMessage({ i0: a, i1: b }); } };
-        w.onmessage = e => { if (me.cancelled) return; store(e.data.i0, e.data.irr); feed(); };
-        w.onerror = e => { e.preventDefault && e.preventDefault(); if (!me.cancelled && me.workers.length) { workersOK = false; onMainThread(); } };
-        w.postMessage({ setup: data });
-        me.workers.push(w); feed();
+      if (!pool) {
+        const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+        const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+        pool = { workers: [], scene: null, queue: [] };
+        for (let k = 0; k < n; k++) {
+          const w = new Worker(url); w.busy = false;
+          w.onmessage = e => {
+            w.busy = false;
+            if (e.data.gen === lightGen && pool && pool.store) pool.store(e.data.i0, e.data.irr);   // the current computation's bookkeeping
+            feed(w);
+          };
+          w.onerror = e => {
+            if (e.preventDefault) e.preventDefault();
+            if (!pool) return;
+            for (const x of pool.workers) x.terminate();
+            pool = null; workersOK = false; onMainThread();
+          };
+          pool.workers.push(w);
+        }
       }
-    } catch (err) { workersOK = false; onMainThread(); }
+      if (pool.scene !== scene) { const geom = lightGeom(); for (const w of pool.workers) w.postMessage({ geom }); pool.scene = scene; }
+      const params = lightParams();
+      for (const w of pool.workers) w.postMessage({ params });
+      pool.queue = queue; pool.gen = gen; pool.store = store;
+      for (const w of pool.workers) if (!w.busy) feed(w);
+    } catch (err) { if (pool) for (const x of pool.workers) x.terminate(); pool = null; workersOK = false; onMainThread(); }
+  }
+  function feed(w) {
+    if (!pool || !pool.queue.length) return;
+    const [a, b] = pool.queue.shift();
+    w.busy = true; w.postMessage({ gen: pool.gen, i0: a, i1: b });
   }
 
   // ---------------- controls ----------------
@@ -611,6 +734,9 @@ export function initGlass() {
   }));
   const readouts = () => {
     document.getElementById('gs-opacity-v').textContent = document.getElementById('gs-opacity').value + ' %';
+    document.getElementById('gs-glow-v').textContent = document.getElementById('gs-glow').value + ' %';
+    document.getElementById('gs-frost-v').textContent = document.getElementById('gs-frost').value + ' %';
+    document.getElementById('gs-milk-v').textContent = document.getElementById('gs-milk').value + ' %';
     document.getElementById('gs-height-v').textContent = document.getElementById('gs-height').value;
     const nr = +document.getElementById('gs-rings').value;
     document.getElementById('gs-rings-v').textContent = nr === 7 ? 'all' : nr;
@@ -618,6 +744,10 @@ export function initGlass() {
     document.getElementById('gs-up-height-v').textContent = c;
   };
   document.getElementById('gs-opacity').addEventListener('input', () => { readouts(); request(); });
+  let glowTimer = 0;                                         // the glow also lights the neighbourhood: computed once the slider rests
+  document.getElementById('gs-glow').addEventListener('input', () => { readouts(); if (scene) uploadLight(); request(); clearTimeout(glowTimer); glowTimer = setTimeout(() => { if (scene) relight(); }, 250); });
+  document.getElementById('gs-frost').addEventListener('input', () => { readouts(); request(); });
+  document.getElementById('gs-milk').addEventListener('input', () => { readouts(); request(); });
   for (const id of ['gs-height', 'gs-rings', 'gs-up-height']) {
     let timer = 0;
     document.getElementById(id).addEventListener('input', () => { readouts(); clearTimeout(timer); timer = setTimeout(rebuild, 120); });
