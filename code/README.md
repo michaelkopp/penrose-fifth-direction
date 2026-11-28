@@ -21,6 +21,7 @@ fixed. Run the commands in this folder.
 | `render_roofs.py`, `render_roofs.html` | pictures of the pyramid, the staircase and the disc drawn by the website's 3D viewer in headless Chrome (needs playwright) |
 | `make_web_images.py` | the website's other images (`../img/`) |
 | `painter_roof.py` | the painter's roof: short diagonals versus SciPy's Delaunay triangulation, folds of every tile, height ranges, and Lang and Hayes's Rhombonia over the same tiling (needs scipy) |
+| `glass_figs.py`, `glass_figs.html` | the pictures of the glass section of the website: the lifted roof, decagon, rhombic icosahedron and painter's ball, the Delaunay triangles, Wieringa's and the painter's roof (`../img/glass_*.webp`; needs playwright) |
 | `painter_roof_fig.py`, `painter_roof.html` | Figure 8 of the paper, `../paper/fig/fig_painter_roof.jpg` (needs playwright, as `render_roofs.py`) |
 
     python3 paint_calib.py 6        # paint_calib.npz (about a minute)
@@ -36,3 +37,4 @@ fixed. Run the commands in this folder.
     python3 make_web_images.py
     python3 painter_roof.py         # checks for Section 5.5 (a few seconds)
     python3 painter_roof_fig.py     # fig_painter_roof.jpg
+    python3 glass_figs.py           # img/glass_*.webp

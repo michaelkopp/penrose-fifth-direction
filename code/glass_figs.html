@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Used by glass_figs.py: shaded triangles with seams, lit like the website's roof viewer (aluminium over fat tiles,
+     brass over thin ones, a sun 32 degrees high and light from the sky), drawn in parallel projection.
+     Query: d = scene file, az, el = view direction in degrees, s = pixels per unit, w, h = picture size. -->
+<html><head><meta charset="utf-8"><style>body { margin: 0; background: #1d2230; } canvas { display: block; }</style></head><body>
+<canvas id="c"></canvas><div id="st"></div>
+<script type="module">
+const q = new URLSearchParams(location.search), W = +q.get('w') || 1200, H = +q.get('h') || 900;
+const D = await (await fetch(q.get('d'))).json();
+const az = (+q.get('az') || -62) * Math.PI / 180, el = (q.has('el') ? +q.get('el') : 30) * Math.PI / 180;
+const ca = Math.cos(az), sa = Math.sin(az), cb = Math.cos(el), sb = Math.sin(el);
+const Rw = [ca, -sa, 0], Uw = [sa * sb, ca * sb, cb], Cw = [-sa * cb, -ca * cb, sb];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+for (const T of D.tris) for (const p of T) { const X = dot(p, Rw), Y = dot(p, Uw), Z = dot(p, Cw); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); }
+const s = +q.get('s') || 0.94 * Math.min(W / (x1 - x0), H / (y1 - y0)), xc = (x0 + x1) / 2, yc = (y0 + y1) / 2;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const gl = cv.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+const deriv = gl.getExtension('OES_standard_derivatives');
+const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+const pr = gl.createProgram();
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p, n, alb, bc, sw; uniform vec3 R, U, C; uniform vec4 K;
+  varying vec3 vn, va, vb, vw;
+  void main() { gl_Position = vec4((dot(p, R) - K.x) * K.z * 2.0 / ${W.toFixed(1)}, (dot(p, U) - K.y) * K.z * 2.0 / ${H.toFixed(1)}, -(dot(p, C) - K.w) / 100.0, 1.0);
+    vn = n; va = alb; vb = bc; vw = sw; }`));
+gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `${deriv ? '#extension GL_OES_standard_derivatives : enable\n' : ''}precision highp float;
+  varying vec3 vn, va, vb, vw; uniform vec3 S, Cv;
+  vec3 tone(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+  float edge(float e) { ${deriv ? 'return 1.0 - smoothstep(0.0, 1.1, e / max(fwidth(e), 1e-5));' : 'return 1.0 - smoothstep(0.0, 0.02, e);'} }
+  void main() {
+    vec3 n = normalize(vn);
+    float cosi = max(dot(n, S), 0.0);
+    vec3 sky = mix(vec3(0.07, 0.065, 0.06), vec3(0.33, 0.37, 0.45), 0.5 + 0.5 * n.z);
+    float spec = cosi > 0.0 ? 0.06 * pow(max(dot(n, normalize(S + Cv)), 0.0), 40.0) : 0.0;
+    vec3 col = va * (vec3(1.95, 1.86, 1.68) * cosi + sky) + vec3(1.95, 1.86, 1.68) * spec;
+    float seam = max(max(vw.x * edge(vb.x), vw.y * edge(vb.y)), vw.z * edge(vb.z));
+    col *= 1.0 - 0.55 * seam;
+    gl_FragColor = vec4(pow(tone(col * 0.65), vec3(1.0 / 2.2)), 1.0); }`));
+gl.linkProgram(pr); gl.useProgram(pr);
+const U = n => gl.getUniformLocation(pr, n);
+const sun = (+q.get('sun') || 255) * Math.PI / 180, se = 32 * Math.PI / 180;
+gl.uniform3fv(U('R'), Rw); gl.uniform3fv(U('U'), Uw); gl.uniform3fv(U('C'), Cw); gl.uniform4f(U('K'), xc, yc, s, (z0 + z1) / 2);
+gl.uniform3fv(U('S'), [Math.cos(se) * Math.cos(sun), Math.cos(se) * Math.sin(sun), Math.sin(se)]); gl.uniform3fv(U('Cv'), Cw);
+const buf = (arr, nm) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); const l = gl.getAttribLocation(pr, nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
+gl.viewport(0, 0, W, H); gl.clearColor(0x1d / 255, 0x22 / 255, 0x30 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+gl.enable(gl.DEPTH_TEST);
+const rep3 = a => a.flatMap(x => [x, x, x]);
+buf(D.tris.flat(2), 'p'); buf(rep3(D.normals).flat(), 'n'); buf(rep3(D.albedo).flat(), 'alb');
+buf(D.tris.flatMap(() => [1, 0, 0, 0, 1, 0, 0, 0, 1]), 'bc'); buf(rep3(D.seams).flat(), 'sw');
+gl.drawArrays(gl.TRIANGLES, 0, D.tris.length * 3);
+document.getElementById('st').textContent = 'done';
+</script></body></html>

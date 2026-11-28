@@ -267,10 +267,51 @@
 
 <section id="glass">
 <h2>Glass balls over a glowing tiling</h2>
-<p>In 1995 the painter Urs Schmid made an oil painting of a five-fold tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> (<a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>). Its tiles glow white in the centre and yellow, red and violet further out. Dark balls sit on the tiling, a ring of five around the white centre and a ring of ten further out, and they seem to float in front of it, although each of them fits exactly into the pattern. Little more is known about the painting. The fifth direction offers one way to make such a picture.</p>
-<p>Around some corners of a Penrose tiling five fat rhombi meet in a star, and five thin rhombi complete the star to a regular decagon. In the five-fold symmetric tiling the nearest of these decagons lie at the centre, in a ring of five and in a ring of ten, just where the painting has its white centre and its balls. Each decagon is the shadow of a solid, the rhombic icosahedron, whose twenty faces are golden rhombi like the panels of the roofs; its lowest and its highest corner lie exactly one step apart along the fifth direction. The balls in the painting are rounder, and their faces are triangles. The pencil lines in its white centre suggest how they were made: they look like the decagon of the tiling, with every rhombus cut along a diagonal into two triangles. Raise the corners of these triangles onto a sphere, and each rhombus folds a little along its diagonal; below, the same decagon, turned by a tenth of a circle, closes the ball. Seen from above, such a ball shows exactly the tiles beneath it. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays a flat parallelogram, as in the roofs above. Folding the tiles onto a ball is the painter's own step.</p>
-<p>In the picture below the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction; seen from straight above, the two coincide, because that direction casts no shadow. The upper tiling is clear, except over the decagons, where it closes into balls of smoky glass: folded decagons, or rhombic icosahedra. Each ball takes the colour of the glow behind it and is darkest through its middle, where the glass is thickest; its far side shows through as a faint star. A second glowing copy of the tiling, above the balls, lights them from the front. Whether the painter thought of anything like this we do not know, but the picture has much of the painting's look.</p>
-<p>The painting shows only the middle of the tiling. Below, every complete decagon of a larger disc carries a ball, 240 of them, as a larger painting might have shown them. Where they go is decided by the grid: a decagon is complete exactly when its centre falls into a small region of the hidden plane, so the balls are cut out by a window, like the tiling itself, and form a quasicrystal of their own.</p>
+
+<figure class="narrow">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ce/Roger-Penrose-Kachelstruktur.jpg" width="1131" height="835" loading="lazy" alt="Oil painting by Urs Schmid: a Penrose tiling glowing white in the centre and yellow, red and violet further out, with dark balls sitting on it.">
+  <figcaption>Urs Schmid, oil painting of a Penrose tiling, 1995. Photograph by Urs Schmid, licence CC&nbsp;BY-SA, from <a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">Wikimedia Commons</a>.</figcaption>
+</figure>
+
+<p>The painter Urs Schmid made this picture of a tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> in 1995. The dark balls seem to float in front of the glowing tiles, and yet each of them fits the pattern exactly. Little else is known about the painting. With the fifth direction, we can build a picture like it step by step.</p>
+
+<p>Take Wieringa's roof and lift a copy of it one step along the fifth direction. The copy rises straight up, by two and a half edge lengths. Seen from above, nothing has changed: the fifth direction casts no shadow.</p>
+
+<figure>
+  <img src="img/glass_lift.webp?v=fe8ac09adb" width="2194" height="934" loading="lazy" alt="Left: two identical roofs of golden rhombi, one hovering above the other. Right: the same seen from straight above, a single Penrose tiling.">
+  <figcaption>Wieringa's roof and a copy lifted one step along the fifth direction (left). From above the two are one and the same tiling (right).</figcaption>
+</figure>
+
+<p>Now look at the centre of the tiling. Five fat tiles meet in a star, and five thin tiles close the star into a decagon. In the roof this decagon is a small peak. Ten more golden rhombi close the peak from below into a solid, the rhombic icosahedron; its lowest and its highest corner are exactly one step apart along the fifth direction. The painter's balls are rounder. Cut every tile of the decagon in two along its short diagonal, push the corners out onto a sphere, close the ball from below in the same way, and you have one.</p>
+
+<figure>
+  <img src="img/glass_decagon.webp?v=87006467dc" width="2298" height="1508" loading="lazy" alt="Top row: three decagons seen from above, the last one divided into triangles. Bottom row: the same from the side, a low peak of ten rhombi, a solid of twenty rhombi, and a ball of triangles.">
+  <figcaption>From above (top row), all three look like the decagon of the tiling. From the side (bottom row): the decagon as it sits in the roof, the rhombic icosahedron, and the painter's ball.</figcaption>
+</figure>
+
+<p>The painter's ball is the decagon, folded. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays flat. Folding the tiles onto a ball is the painter's own step.</p>
+
+<h3>The painter's roof</h3>
+
+<p>The painter's cut works for the whole tiling. Cut every tile along its short diagonal, and you get triangles of just two shapes. They have a special property: the circle through the three corners of any of them has no other corner of the tiling inside. Mathematicians call such a division a Delaunay triangulation, and for every Penrose tiling it is exactly the painter's cut.</p>
+
+<figure>
+  <img src="img/glass_delaunay.webp?v=dbbc2c6674" width="2400" height="1200" loading="lazy" alt="Left: a Penrose tiling with every tile cut along its short diagonal. Right: a close-up with the circle through every triangle; four circles are drawn boldly, and none contains a corner.">
+  <figcaption>Every tile cut along its short diagonal (left, the cuts in brass). On the right, the circle through each triangle, four of them drawn boldly: no circle has a corner inside.</figcaption>
+</figure>
+
+<p>The same triangles can fold the whole roof. Every corner of the tiling also has a place in the hidden plane, and all these places lie in one small window. Lower each corner of Wieringa's roof a little, the more the farther its place lies from the middle of the window, and every tile folds along its short diagonal into a shallow valley. No corner sinks by as much as one edge length, so the roof stays level, just like Wieringa's. We call it the painter's roof.</p>
+
+<figure>
+  <img src="img/glass_roofs.webp?v=71c5d1ace7" width="2740" height="804" loading="lazy" alt="Two roofs side by side: on the left flat golden rhombi, on the right the same roof with every rhombus folded into two triangles.">
+  <figcaption>Wieringa's roof (left) and the painter's roof (right) over the same tiling. Every tile of the painter's roof is folded along its short diagonal.</figcaption>
+</figure>
+
+<p>Its closest relative we know of is <a href="https://doi.org/10.1007/s00283-013-9405-5">Pentasia</a>, a surface named by John Conway and folded from paper by Robert Lang and Barry Hayes: pairs of equilateral triangles above Penrose's kites and darts, with half an icosahedron wherever five kites meet. The companion paper compares the two.</p>
+
+<h3>The glass picture</h3>
+
+<p>Below, the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction. It is made of clear glass, except over the decagons, where it closes into painter's balls of smoky glass, 240 of them. Where they sit is decided by the hidden plane, so they form a quasicrystal of their own. A second glowing copy of the tiling hangs above the balls and lights them from the front. The button "painter's roof" lays the folded roof under the glass.</p>
 
 <figure id="glass-viewer">
   <div class="panel">
@@ -332,6 +373,7 @@
   <li>M. Baake, U. Grimm, Aperiodic Order, Vol. 1, Cambridge University Press (2013).</li>
   <li>R. Wieringa, N. G. de Bruijn, <a href="https://gallery.bridgesmathart.org/exhibitions/bridges-2025-exhibition-of-mathematical-art/n-g-dick-de-bruijn-rob-wieringa">Penrose Roof</a>, aluminium and brass (1980), Bridges 2025 exhibition.</li>
   <li>U. Schmid, five-fold Penrose tiling, oil painting (1995); <a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">photograph on Wikipedia</a>.</li>
+  <li>R. J. Lang, B. Hayes, <a href="https://doi.org/10.1007/s00283-013-9405-5">Paper Pentasia: an aperiodic surface in modular origami</a>, Math. Intelligencer 35 (2013) 61–74.</li>
   <li><a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a>, Encyclopaedia Britannica.</li>
 </ol>
 </div>
