@@ -1,0 +1,34 @@
+<!-- Orthographic WebGL drawing of shaded triangles and lines from painter_roof_fig.py (query: d=scene.json, az, el). -->
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#f6f1e7}canvas{display:block}</style></head><body>
+<canvas id="c"></canvas><div id="st"></div>
+<script type="module">
+const q = new URLSearchParams(location.search), W = 1600, H = 1100;
+const D = await (await fetch(q.get('d'))).json();
+const az = (+q.get('az') || -62) * Math.PI / 180, el = (+q.get('el') || 35) * Math.PI / 180;
+const ca = Math.cos(az), sa = Math.sin(az), cb = Math.cos(el), sb = Math.sin(el);
+const Rw = [ca, -sa, 0], Uw = [sa * sb, ca * sb, cb], Cw = [-sa * cb, -ca * cb, sb];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+for (const T of D.tris) for (const p of T) { const X = dot(p, Rw), Y = dot(p, Uw), Z = dot(p, Cw); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); z0 = Math.min(z0, Z); z1 = Math.max(z1, Z); }
+const s = 0.94 * Math.min(W / (x1 - x0), H / (y1 - y0)), xc = (x0 + x1) / 2, yc = (y0 + y1) / 2;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const gl = cv.getContext('webgl', { antialias: true, preserveDrawingBuffer: true });
+const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+const pr = gl.createProgram();
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p; attribute vec3 c; uniform vec3 R, U, C; uniform vec4 K; varying vec3 vc;
+  void main() { gl_Position = vec4((dot(p, R) - K.x) * K.z * 2.0 / ${W}.0, (dot(p, U) - K.y) * K.z * 2.0 / ${H}.0, -(dot(p, C) - K.w) / 40.0, 1.0); vc = c; }`));
+gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float; varying vec3 vc; void main() { gl_FragColor = vec4(pow(vc, vec3(1.0 / 2.2)), 1.0); }`));
+gl.linkProgram(pr); gl.useProgram(pr);
+const U = n => gl.getUniformLocation(pr, n);
+gl.uniform3fv(U('R'), Rw); gl.uniform3fv(U('U'), Uw); gl.uniform3fv(U('C'), Cw); gl.uniform4f(U('K'), xc, yc, s, (z0 + z1) / 2);
+const buf = (arr, nm) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); const l = gl.getAttribLocation(pr, nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0); };
+gl.viewport(0, 0, W, H); gl.clearColor(0.965, 0.945, 0.906, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+gl.enable(gl.DEPTH_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1);
+buf(D.tris.flat(2), 'p'); buf(D.tris.flatMap((T, i) => [D.cols[i], D.cols[i], D.cols[i]]).flat(), 'c');
+gl.drawArrays(gl.TRIANGLES, 0, D.tris.length * 3);
+gl.disable(gl.POLYGON_OFFSET_FILL);
+const lp = [], lc = [];
+for (const [a, b, k] of D.lines) { lp.push(...a, ...b); const c = k ? [0.69, 0.53, 0.23] : [0.05, 0.06, 0.12]; lc.push(...c, ...c); }
+buf(lp, 'p'); buf(lc, 'c'); gl.drawArrays(gl.LINES, 0, lp.length / 3);
+document.getElementById('st').textContent = 'done';
+</script></body></html>

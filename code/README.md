@@ -20,6 +20,8 @@ fixed. Run the commands in this folder.
 | `export_roofs.py` | roof data for the website's 3D viewer (`../data/`) |
 | `render_roofs.py`, `render_roofs.html` | pictures of the pyramid, the staircase and the disc drawn by the website's 3D viewer in headless Chrome (needs playwright) |
 | `make_web_images.py` | the website's other images (`../img/`) |
+| `painter_roof.py` | the painter's roof: short diagonals versus SciPy's Delaunay triangulation, folds of every tile, height ranges, and Lang and Hayes's Rhombonia over the same tiling (needs scipy) |
+| `painter_roof_fig.py`, `painter_roof.html` | Figure 8 of the paper, `../paper/fig/fig_painter_roof.jpg` (needs playwright, as `render_roofs.py`) |
 
     python3 paint_calib.py 6        # paint_calib.npz (about a minute)
     python3 paint_fig.py --check    # paint_tone, paint_sphere_*, paint_rosette_*
@@ -32,3 +34,5 @@ fixed. Run the commands in this folder.
     python3 export_roofs.py
     python3 render_roofs.py         # relief_pyramid, sculpt_staircase, fig_pyramid, fig_sculpt
     python3 make_web_images.py
+    python3 painter_roof.py         # checks for Section 5.5 (a few seconds)
+    python3 painter_roof_fig.py     # fig_painter_roof.jpg
