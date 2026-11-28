@@ -106,6 +106,7 @@ figcaption {
 }
 .choice button + button { border-left: 1px solid var(--rule); }
 .choice button[aria-pressed=true] { background: var(--cobalt); color: #fff; }
+.choice button:disabled { opacity: 0.4; cursor: default; }
 .btn {
   font: inherit; font-family: var(--sans); font-size: 0.86rem; color: var(--cobalt); background: transparent;
   border: 1px solid var(--cobalt); border-radius: 2px; padding: 0.32rem 0.8rem; cursor: pointer; text-decoration: none;

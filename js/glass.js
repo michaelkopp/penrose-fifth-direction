@@ -1,9 +1,11 @@
 // Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof of
 // golden rhombi, or the painter's roof: every rhombus folded along its short diagonal); above it the same
 // tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
-// closes into glass spheres (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
-// and of a glowing copy of it (or a diffuse reflector) above, gathered once at every corner; the glass dims what
-// lies behind it by exp(-sigma s) over the path s through it.  Without WebGL a simpler drawing on a 2D canvas.
+// closes into glass spheres (the decagon folded onto a sphere) or rhombic icosahedra.  A third floor, Pentasia, is
+// a kite-dart tiling with every tile folded into two equilateral triangles, under glass icosahedra over its Suns.
+// Light: the glow of the floor and of a glowing copy of it (or a diffuse reflector) above, gathered once at
+// every corner; the glass dims what lies behind it by exp(-sigma s) over the path s through it.  Without WebGL a
+// simpler drawing on a 2D canvas.
 export function initGlass() {
   const DATA = window.ROOF_DATA && window.ROOF_DATA.glass;
   if (!DATA) return;
@@ -47,8 +49,77 @@ export function initGlass() {
     return c.map(v => v * f);
   }
 
+  // ---------------- Pentasia: kites and darts, every one folded into two equilateral triangles ----------------
+  // The kite-dart tiling grows from a Sun by deflation (Lang & Hayes, Mathematical Intelligencer 2013, eq. 6 without
+  // heights, composed over the intermediate rhomb tiling); long edges phi, short edges 1.  Every kite and every dart is
+  // folded along the line joining its two side corners, which stays level, into two equilateral triangles of side
+  // sqrt(phi + 2): a kite's nose lies 1 above its side corners and its tail phi below them, a dart's nose 1 below its
+  // side corners and its inner corner phi above them.  All kites have one shape in space, all darts another, and with
+  // these shapes the heights fit together everywhere (Conway's Pentasia).  Five kites around a common nose (a Sun)
+  // carry the upper half of an icosahedron.
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  let PENTASIA = null;
+  function pentasia() {
+    if (PENTASIA) return PENTASIA;
+    const lin = (p, a, q, b) => [a * p[0] + b * q[0], a * p[1] + b * q[1]];
+    // half-tiles: [0, nose, side, tail] (half-kite) or [1, nose, tip, inner corner] (half-dart)
+    let T = [];
+    for (let k = 0; k < 5; k++) for (const sg of [1, -1]) {
+      const a = 2 * Math.PI * k / 5, b = a + sg * Math.PI / 5;
+      T.push([0, [0, 0], [PHI * Math.cos(b), PHI * Math.sin(b)], [PHI * Math.cos(a), PHI * Math.sin(a)]]);
+    }
+    for (let n = 0; n < 8; n++) {                                  // an even number: a Sun stays in the centre
+      const out = [];
+      for (const [t, A, B, C] of T) {
+        if (t === 0) {
+          const w = lin(C, 1 / PHI, A, 1 / PHI ** 2), v = lin(B, 1 / PHI ** 2, A, 1 / PHI);
+          out.push([0, B, C, w], [0, B, v, w], [1, A, w, v]);
+        } else {
+          const v = lin(A, 1 / PHI ** 2, B, 1 / PHI);
+          out.push([0, A, v, C], [1, B, C, v]);
+        }
+      }
+      T = out.map(([t, A, B, C]) => [t, A.map(x => x * PHI), B.map(x => x * PHI), C.map(x => x * PHI)]);
+    }
+    const R = 42.5, vk = p => Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5);
+    const idx = new Map(), V = [];
+    const vid = p => { const k = vk(p); let i = idx.get(k); if (i === undefined) { i = V.length; idx.set(k, i); V.push([p[0], p[1], NaN]); } return i; };
+    const halves = new Map(), tiles = [];
+    for (const h of T) {
+      const k = h[0] + ':' + vk(h[1]) + ':' + vk(h[3]), o = halves.get(k);
+      if (!o) { halves.set(k, h); continue; }
+      if ([h[1], h[2], h[3], o[2]].some(p => Math.hypot(p[0], p[1]) >= R)) continue;
+      tiles.push({ dart: h[0] === 1, N: vid(h[1]), S: vid(h[2]), X: vid(h[3]), S2: vid(o[2]) });
+    }
+    // heights: from the centre outwards, every tile fixing its corners relative to its side corners
+    const rel = V.map(() => []);
+    const link = (a, b, d) => { rel[a].push([b, d]); rel[b].push([a, -d]); };
+    for (const q of tiles) {
+      const dn = q.dart ? -1 : 1, dx = q.dart ? PHI : -PHI;
+      link(q.S, q.S2, 0); link(q.S, q.N, dn); link(q.S, q.X, dx);
+    }
+    const root = vid([0, 0]); V[root][2] = 0;
+    const queue = [root];
+    for (let i = 0; i < queue.length; i++) for (const [b, d] of rel[queue[i]]) if (isNaN(V[b][2])) { V[b][2] = V[queue[i]][2] + d; queue.push(b); }
+    // the Suns: noses of five kites, with their rims (side corners and tails alternating, by angle)
+    const byNose = new Map();
+    for (const q of tiles) if (!q.dart) { if (!byNose.has(q.N)) byNose.set(q.N, []); byNose.get(q.N).push(q); }
+    const suns = [];
+    for (const [nose, qs] of byNose) {
+      if (qs.length !== 5) continue;
+      const c = V[nose], ang = i => Math.atan2(V[i][1] - c[1], V[i][0] - c[0]);
+      const side = [...new Set(qs.flatMap(q => [q.S, q.S2]))], tail = qs.map(q => q.X);
+      const rim = side.concat(tail).sort((a, b) => ang(a) - ang(b));
+      if (side.indexOf(rim[0]) < 0) rim.push(rim.shift());
+      suns.push({ nose, rim, r: Math.hypot(c[0], c[1]) });
+    }
+    PENTASIA = { V, tiles, suns };
+    return PENTASIA;
+  }
+
   // ---------------- geometry: the floor and the icosahedra in the upper plane ----------------
   function buildScene(P) {
+    if (P.roof === 'pentasia') return finishScene(pentasiaScene(P));
     const lam = 0.5, t = DATA.tiles, n = t.length, key = K => K.join(',');
     const pos = K => [K[0] * E[0][0] + K[1] * E[1][0] + K[2] * E[2][0] + K[3] * E[3][0] + K[4] * E[4][0],
       K[0] * E[0][1] + K[1] * E[1][1] + K[2] * E[2][1] + K[3] * E[3][1] + K[4] * E[4][1], lam * (K[0] + K[1] + K[2] + K[3] + K[4])];
@@ -143,6 +214,38 @@ export function initGlass() {
       else wire.push(...icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos)));
     }
     const upper = floor.flatMap(Q => faces(Q.K.map(K => K.map(x => x + P.steps))).map(F => F.v));
+    return finishScene({ quads, spheres, wire, upper, nFloor, zf });
+  }
+  // Pentasia as the floor, the same surface raised as the upper plane, and over every complete Sun in reach an
+  // icosahedron: the upper half is the Sun's own cap (nose, side corners, tails), the lower half the same cap turned by
+  // 36 degrees and upside down.  The upper plane hangs a little higher than over the rhombi, so that the icosahedra
+  // clear the caps of the floor below them.
+  function pentasiaScene(P) {
+    const { V, tiles, suns } = pentasia(), lift = 2.5 * P.steps + 2.5;
+    const at = (i, dz = 0) => [V[i][0], V[i][1], V[i][2] + dz];
+    const quads = [], spheres = [], wire = [], upper = [];
+    for (const q of tiles) for (const o of [q.N, q.X]) quads.push({ v: [at(o), at(q.S), at(q.S2)], kind: 0, tri: true });
+    const nFloor = quads.length;
+    const rmax = P.rmax >= 39 ? Infinity : P.rmax;
+    for (const S of suns.filter(S => S.r < rmax).sort((a, b) => a.r - b.r)) {
+      const o = S.rim.map(i => at(i, lift)), top = at(S.nose, lift), h = o[0][2];
+      const bot = [top[0], top[1], h - PHI - 1], cap = [], under = [];
+      for (let k = 0; k < 10; k += 2) {
+        const a = o[k], b = o[k + 1], c = o[(k + 2) % 10], d = o[(k + 3) % 10];
+        cap.push([top, a, c], [a, b, c]);
+        under.push([b, c, d], [bot, d, b]);
+      }
+      const sph = { quads: [], centre: S.r < 0.1, c: [top[0], top[1], h - PHI / 2] };
+      for (const v of cap.concat(under)) { const Q = { v: v.map(p => p.slice()), kind: 1, tri: true, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
+      spheres.push(sph);
+      if (sph.centre) wire.push(...cap.map(v => v.map(p => p.slice())));   // the painted centre shows only the upper half
+    }
+    for (const q of tiles) upper.push([q.N, q.S, q.X, q.S2].map(i => at(i, lift)));
+    const zf = tiles.reduce((s, q) => s + V[q.S][2], 0) / tiles.length;
+    return { quads, spheres, wire, upper, nFloor, zf, icosahedra: true };
+  }
+  function finishScene(sc) {
+    const { quads, spheres, wire, upper, zf } = sc;
     for (const Q of quads) for (const p of Q.v) p[2] -= zf;
     for (const W of wire.concat(upper)) for (const p of W) p[2] -= zf;
     for (const S of spheres) { if (S.c) { S.c[2] -= zf; continue; } const P3 = S.quads.flatMap(R => R.v); S.c = [0, 1, 2].map(k => P3.reduce((s, p) => s + p[k], 0) / P3.length); }
@@ -155,8 +258,13 @@ export function initGlass() {
       Q.rad = Math.max(...Q.v.map(p => Math.hypot(p[0] - Q.cen[0], p[1] - Q.cen[1], p[2] - Q.cen[2])));
       Q.irr = Q.v.map(() => [0, 0, 0]);
     }
-    const R = Math.max(...quads.filter(Q => !Q.kind).map(Q => Math.hypot(Q.cen[0], Q.cen[1])));
-    return { quads, spheres, wire, upper, R, nFloor };
+    let R = 0, zTop = 0, zLow = 0;
+    for (const Q of quads) {
+      if (!Q.kind) R = Math.max(R, Math.hypot(Q.cen[0], Q.cen[1]));
+      for (const p of Q.v) { zTop = Math.max(zTop, p[2]); zLow = Math.min(zLow, p[2]); }
+    }
+    // Pentasia is a landscape: the light above is lifted clear of it, and the view takes in its whole height
+    return { quads, spheres, wire, upper, R, nFloor: sc.nFloor, icosahedra: !!sc.icosahedra, ceilLift: sc.icosahedra ? zTop : 0, zSpan: Math.max(zTop, -zLow) };
   }
 
   // ---------------- light: the reflector, then one bounce gathered at every corner ----------------
@@ -438,6 +546,7 @@ export function initGlass() {
 
   const EXPOSURE = 0.6, FLOOR_ALB = 0.6, GLASS_SCATTER = 0.07;
   let scene = null, P = null, bufs = {}, job = null, ceilTex = null, sphereNO = null;
+  const round = () => P.shape === 'ball' && !scene.icosahedra;     // the painter's spheres: the path through them taken as through a ball
   // zoom null: from above, as close as needed for the tiling to fill the whole frame, corners included
   const ZOOM_TILT = 0.55;
   const view = { az: -90, el: 90, zoom: null, persp: 0 };
@@ -451,11 +560,9 @@ export function initGlass() {
     for (const [nm, buf, size] of list) { const l = prog.a[nm]; if (l === undefined || l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[buf]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
   }
   function uploadGeometry() {
-    if (scene.spheres.length) {
-      const s0 = scene.spheres[0], NRM = [], OFF = [];
-      for (const Q of s0.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - s0.c[k]))); }
-      sphereNO = { NRM, OFF };
-    }
+    const planes = S => { const NRM = [], OFF = []; for (const Q of S.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - S.c[k]))); } return { NRM, OFF }; };
+    if (scene.spheres.length) sphereNO = planes(scene.spheres[0]);
+    if (scene.icosahedra) for (const S of scene.spheres) S.NO = planes(S);
     if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
     const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor), ft = new Float32Array(6 * nFloor);
@@ -516,7 +623,7 @@ export function initGlass() {
     const Rw = [ca, -sa, 0], Uw = [sa * sb, ca * sb, cb], Cw = [-sa * cb, -ca * cb, sb];
     const z = view.zoom || fillZoom(w, h), Rv = 16, s = z * Math.min(w, h) / (2 * Rv);   // pixels per unit at the centre
     const D = view.persp ? 3.2 * Rv / z : 400;
-    const eye = Cw.map(c => c * D), Rbig = Math.hypot(scene.R, 12);
+    const eye = Cw.map(c => c * D), Rbig = Math.hypot(scene.R, Math.max(12, scene.zSpan + 4));
     const near = Math.max(0.2, D - Rbig), far = D + Rbig;
     const f = view.persp ? s * D : s;
     return { Rw, Uw, Cw, eye, D, near, far, Pj: [2 * f / w, 2 * f / h] };
@@ -600,8 +707,9 @@ export function initGlass() {
         if (!f.front) continue;
         const { Q, d } = f, r = Q.cen.map((x, k) => x - S.c[k]);
         let t = 1e3;
-        if (P.shape === 'ball') { const b = dot3(r, d); t = -b + Math.sqrt(Math.max(b * b - dot3(r, r) + R * R, 0)); }
-        else for (let i = 0; i < 20; i++) { const N = sphereNO.NRM.slice(3 * i, 3 * i + 3), dn = dot3(N, d); if (dn > 1e-4) t = Math.min(t, (sphereNO.OFF[i] - dot3(N, r)) / dn); }
+        const NO = S.NO || sphereNO;
+        if (round()) { const b = dot3(r, d); t = -b + Math.sqrt(Math.max(b * b - dot3(r, r) + R * R, 0)); }
+        else for (let i = 0; i < 20; i++) { const N = NO.NRM.slice(3 * i, 3 * i + 3), dn = dot3(N, d); if (dn > 1e-4) t = Math.min(t, (NO.OFF[i] - dot3(N, r)) / dn); }
         const T = tint.map(k => Math.exp(-sigma * k * Math.max(t, 0)) * (1 - solid));
         const c = Math.max(-dot3(Q.N, d), 0), F = 0.04 + 0.96 * Math.pow(1 - c, 5);
         const rf = d.map((x, k) => x - 2 * dot3(d, Q.N) * Q.N[k]);
@@ -642,7 +750,7 @@ export function initGlass() {
     if (scene.spheres.length) {
       gl.useProgram(PG.p); setCam(PG, cam);
       const u = PG.u;
-      gl.uniform3fv(u.N, sphereNO.NRM); gl.uniform1fv(u.O, sphereNO.OFF); gl.uniform1f(u.ballR, P.shape === 'ball' ? (1 + Math.sqrt(5)) / 2 : 0);
+      gl.uniform3fv(u.N, sphereNO.NRM); gl.uniform1fv(u.O, sphereNO.OFF); gl.uniform1f(u.ballR, round() ? (1 + Math.sqrt(5)) / 2 : 0);
       const o = Math.min(+document.getElementById('gs-opacity').value / 100, 0.999), w = Math.min(1, Math.max(0, (o - 0.9) / 0.0999));
       gl.uniform1f(u.sigma, -Math.log(1 - o)); gl.uniform3f(u.tint, 1, 1.08, 1.2); gl.uniform1f(u.solid, w * w * (3 - 2 * w));
       gl.uniform1f(u.exposure, EXPOSURE); gl.uniform1f(u.F0, 0.04);
@@ -668,6 +776,7 @@ export function initGlass() {
           gl.useProgram(PG.p); useAttribs(PG, glassAttribs); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
           continue;
         }
+        if (S.NO) { gl.uniform3fv(u.N, S.NO.NRM); gl.uniform1fv(u.O, S.NO.OFF); }
         for (const b of [1, 0]) { gl.uniform1f(u.back, b); gl.drawArrays(gl.TRIANGLES, per * i, per); }
       }
     }
@@ -683,14 +792,14 @@ export function initGlass() {
     const S = settings();
     P = { steps: S.steps, rmax: S.rmax, shape, roof };
     scene = buildScene(P);
-    P.ceil = upperLight(scene, upMode, S.ceilZ);
+    P.ceil = upperLight(scene, upMode, S.ceilZ + scene.ceilLift);
     uploadGeometry(); uploadLight(); request();
     relight();
   }
   function lightDone() {
     uploadLight(); request(); job = null;
     if (wantSave) { wantSave = false; setTimeout(savePicture, 50); }
-    statusEl.textContent = `${scene.spheres.filter(S => !S.centre).length} glass spheres.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
+    statusEl.textContent = `${scene.spheres.filter(S => !S.centre).length} glass ${scene.icosahedra ? 'icosahedra' : 'spheres'}.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
   }
   function relight() {
     const gen = ++lightGen, quads = scene.quads, total = quads.length, CHUNK = 200;
@@ -766,7 +875,7 @@ export function initGlass() {
   root.querySelectorAll('[data-proj]').forEach(b => b.addEventListener('click', () => { view.persp = +b.dataset.proj; pressGroup('proj', b.dataset.proj); request(); }));
   root.querySelectorAll('[data-grad]').forEach(b => b.addEventListener('click', () => {
     grad = GRADS[b.dataset.grad]; pressGroup('grad', b.dataset.grad);
-    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value); uploadLight(); request(); relight();
+    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value + scene.ceilLift); uploadLight(); request(); relight();
   }));
   const readouts = () => {
     document.getElementById('gs-opacity-v').textContent = document.getElementById('gs-opacity').value + ' %';
@@ -814,11 +923,12 @@ export function initGlass() {
   }
   saveBtn.addEventListener('click', savePicture);
   root.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => { shape = b.dataset.shape; pressGroup('shape', shape); rebuild(); }));
-  root.querySelectorAll('[data-roof]').forEach(b => b.addEventListener('click', () => { roof = b.dataset.roof; pressGroup('roof', roof); rebuild(); }));
+  const shapesFree = () => root.querySelectorAll('[data-shape]').forEach(b => { b.disabled = roof === 'pentasia'; });
+  root.querySelectorAll('[data-roof]').forEach(b => b.addEventListener('click', () => { roof = b.dataset.roof; pressGroup('roof', roof); shapesFree(); rebuild(); }));
   root.querySelectorAll('[data-up]').forEach(b => b.addEventListener('click', () => {
     upMode = b.dataset.up; pressGroup('up', upMode);
     document.getElementById('gs-up-height').disabled = upMode === 'off';
-    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value); uploadLight(); request(); relight();
+    P.ceil = upperLight(scene, upMode, +document.getElementById('gs-up-height').value + scene.ceilLift); uploadLight(); request(); relight();
   }));
 
   const pointers = new Map();

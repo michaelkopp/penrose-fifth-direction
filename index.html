@@ -10,7 +10,7 @@
 <meta property="og:description" content="Painting, twisting and folding Penrose tilings.">
 <meta property="og:image" content="img/og.jpg">
 <link rel="icon" href="img/favicon.svg?v=b18ed7e64c" type="image/svg+xml">
-<link rel="stylesheet" href="css/style.css?v=10180a0756">
+<link rel="stylesheet" href="css/style.css?v=491a7986aa">
 </head>
 <body>
 
@@ -313,7 +313,7 @@
 
 <h3>The glass picture</h3>
 
-<p>Below, the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction. It is made of clear glass, except over the decagons, where it closes into painter's spheres of smoky glass, 240 of them. Where they sit is decided by the hidden plane, so they form a quasicrystal of their own. A second glowing copy of the tiling hangs above the spheres and lights them from the front. The button "painter's roof" lays the folded roof under the glass.</p>
+<p>Below, the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction. It is made of clear glass, except over the decagons, where it closes into painter's spheres of smoky glass, 240 of them. Where they sit is decided by the hidden plane, so they form a quasicrystal of their own. A second glowing copy of the tiling hangs above the spheres and lights them from the front. The button "painter's roof" lays the folded roof under the glass. The button "Pentasia" builds everything from equilateral triangles. Rhombi cannot be folded that way, so the tiling becomes one of kites and darts, Penrose's other pair of tiles, each folded into two equilateral triangles as in the paper surface Pentasia. Over every Sun of five kites the glass is an icosahedron. Pentasia is not flat: it climbs to a peak over the Sun in the middle.</p>
 
 <figure id="glass-viewer">
   <div class="panel">
@@ -338,6 +338,7 @@
       <span class="choice" role="group" aria-label="The glowing tiling">
         <button type="button" data-roof="wieringa" aria-pressed="true">Wieringa's roof</button>
         <button type="button" data-roof="painter" aria-pressed="false">painter's roof</button>
+        <button type="button" data-roof="pentasia" aria-pressed="false">Pentasia</button>
       </span>
       <label>opacity <input type="range" id="gs-opacity" min="0" max="100" step="1" value="80"><span class="readout" id="gs-opacity-v"></span></label>
       <label>height <input type="range" id="gs-height" min="1" max="3" step="1" value="2"><span class="readout" id="gs-height-v"></span></label>
@@ -356,7 +357,7 @@
       <span class="status grow" id="gs-status" aria-live="polite"></span>
     </div>
   </div>
-  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass stops over one tile edge; at 100&nbsp;% none comes through. Milkiness is the share of the stopped light that the glass scatters back, so that it shows the colours around it, instead of absorbing it like smoky glass. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. The glowing tiling is Wieringa's roof of golden rhombi, or the painter's roof: every rhombus cut along its short diagonal into two triangles, as on the spheres, and every corner lowered by 0.35&nbsp;|<i>x</i><sub>⊥</sub>|², where <i>x</i><sub>⊥</sub> is the position of the corner in the hidden plane. This folds every rhombus along that diagonal, while the roof stays level on the large scale. Above the spheres hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. Centre glow turns the clear sphere in the middle into a white lamp, which also lights the tiles and spheres around it; frosting makes the glass reflect its light softly instead of like a mirror. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
+  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass stops over one tile edge; at 100&nbsp;% none comes through. Milkiness is the share of the stopped light that the glass scatters back, so that it shows the colours around it, instead of absorbing it like smoky glass. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. The glowing tiling is Wieringa's roof of golden rhombi, or the painter's roof: every rhombus cut along its short diagonal into two triangles, as on the spheres, and every corner lowered by 0.35&nbsp;|<i>x</i><sub>⊥</sub>|², where <i>x</i><sub>⊥</sub> is the position of the corner in the hidden plane. This folds every rhombus along that diagonal, while the roof stays level on the large scale. Pentasia (Conway; Lang and Hayes) lies over a kite-dart tiling instead: every kite and every dart is folded along the line between its two side corners into two equilateral triangles of one size, and over every Sun of five kites the glass is an icosahedron whose upper half is Pentasia itself; the sphere buttons rest while it is chosen. Above the spheres hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. Centre glow turns the clear sphere in the middle into a white lamp, which also lights the tiles and spheres around it; frosting makes the glass reflect its light softly instead of like a mirror. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
 </figure>
 </section>
 </div>
@@ -385,6 +386,6 @@
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
 <script src="data/roofs.js?v=8d4e46d204"></script>
-<script src="js/site.js?v=05ea2a22e6"></script>
+<script src="js/site.js?v=6e1a7fd097"></script>
 </body>
 </html>
