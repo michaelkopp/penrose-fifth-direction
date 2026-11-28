@@ -1,6 +1,6 @@
-"""Pictures for the website's section on glass balls and the painter's roof (../img/):
+"""Pictures for the website's section on glass spheres and the painter's roof (../img/):
   glass_lift.webp      Wieringa's roof and its copy lifted one step along the fifth direction; the same from above
-  glass_decagon.webp   the central decagon as it sits in the roof, the rhombic icosahedron and the painter's ball,
+  glass_decagon.webp   the central decagon as it sits in the roof, the rhombic icosahedron and the painter's sphere,
                        from above (top row) and from the side (bottom row)
   glass_delaunay.webp  every rhombus cut along its short diagonal; the circle through each triangle
   glass_roofs.webp     Wieringa's roof and the painter's roof (alpha = 0.35) over the same tiling
@@ -93,7 +93,7 @@ def icosahedron(B):
 
 
 def ball(c, pit):
-    """the painter's ball, as in the glass viewer: the decagon, every rhombus cut along its short diagonal, its
+    """the painter's sphere, as in the glass viewer: the decagon, every rhombus cut along its short diagonal, its
     corners raised onto a sphere of radius tau; below, the same decagon turned by 36 degrees"""
     out = []
     for phi, sg in ((0.0 if pit else np.pi / 5, 1), ((0.0 if pit else np.pi / 5) + np.pi / 5, -1)):
@@ -135,7 +135,7 @@ def three_d(tmp):
     S = Scene()
     for t in disc(4.3): S.roof_tile(t, 0.0); S.roof_tile(t, 0.0, lift=2.5)
     S.dump(os.path.join(tmp, 'lift.json'))
-    # decagon, rhombic icosahedron, ball
+    # decagon, rhombic icosahedron, sphere
     K0, pit, ten = central_decagon()
     B = K0 if pit else K0 - 1
     cap = Scene()

@@ -1653,10 +1653,10 @@ function initRoof() {
 }
 
 // ---- glass.js ----
-// Glass balls over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof of
+// Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof of
 // golden rhombi, or the painter's roof: every rhombus folded along its short diagonal); above it the same
 // tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
-// closes into glass balls (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
+// closes into glass spheres (the decagon folded onto a sphere) or rhombic icosahedra.  Light: the glow of the floor
 // and of a glowing copy of it (or a diffuse reflector) above, gathered once at every corner; the glass dims what
 // lies behind it by exp(-sigma s) over the path s through it.  Without WebGL a simpler drawing on a 2D canvas.
 function initGlass() {
@@ -1672,19 +1672,19 @@ function initGlass() {
     red: { r: [4.6, 32, 230, 232], c: [[1, 0.97, 0.92], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03], [0.85, 0.05, 0.03]] },
     sunset: { r: [3.5, 12.5, 24, 39], c: [[1, 0.97, 0.9], [1, 0.72, 0.1], [0.88, 0.1, 0.04], [0.22, 0.1, 0.55]] },
   };
-  const GLOW_L = [5.0, 4.9, 4.6];                              // radiance of the central ball when it glows fully
+  const GLOW_L = [5.0, 4.9, 4.6];                              // radiance of the central sphere when it glows fully
   const glowNow = () => +document.getElementById('gs-glow').value / 100;
   const frostNow = () => +document.getElementById('gs-frost').value / 100;
   const milkNow = () => +document.getElementById('gs-milk').value / 100;
   const MILK_MAX = 0.6;                                       // albedo of fully milky glass
-  // Light from the glowing ball of radius tau at a point p with normal n: what a matte surface receives from it
-  // (the cosine law over the disc it covers in the sky), relative to the ball's own brightness.
+  // Light from the glowing sphere of radius tau at a point p with normal n: what a matte surface receives from it
+  // (the cosine law over the disc it covers in the sky), relative to the sphere's own brightness.
   function ballLight(p, n, cc, wrap = 0) {          // wrap > 0: light that also reaches faces turned partly away (frosted glass)
     const t = [cc[0] - p[0], cc[1] - p[1], cc[2] - p[2]], d = Math.hypot(...t), s = Math.min(1, 1.618 / d);
     return s * s * Math.max(0, ((t[0] * n[0] + t[1] * n[1] + t[2] * n[2]) / d + wrap) / (1 + wrap));
   }
-  // The glossy reflection of the ball: the share of a reflection lobe of width w (radians) about the mirrored ray
-  // rd that the ball covers.  A sharp mirror for w -> 0.
+  // The glossy reflection of the sphere: the share of a reflection lobe of width w (radians) about the mirrored ray
+  // rd that the sphere covers.  A sharp mirror for w -> 0.
   function ballLobe(p, rd, cc, w) {
     const t = [cc[0] - p[0], cc[1] - p[1], cc[2] - p[2]], d = Math.hypot(...t), a = Math.asin(Math.min(1, 1.618 / d));
     const th = Math.acos(Math.max(-1, Math.min(1, (t[0] * rd[0] + t[1] * rd[1] + t[2] * rd[2]) / d)));
@@ -1709,7 +1709,7 @@ function initGlass() {
       K[0] * E[0][1] + K[1] * E[1][1] + K[2] * E[2][1] + K[3] * E[3][1] + K[4] * E[4][1], lam * (K[0] + K[1] + K[2] + K[3] + K[4])];
     // The painter's roof: the corner K lowered by FOLD |x_perp|^2, x_perp = sum K_k e'_k in the hidden plane (e'_k at
     // angles 4 pi k / 5).  The lowering is the same for K and K + (1,1,1,1,1), and almost nil at the centres of the
-    // decagons, so the balls keep their places.  It folds every rhombus along its short diagonal.
+    // decagons, so the spheres keep their places.  It folds every rhombus along its short diagonal.
     const perp2 = K => {
       let x = 0, y = 0;
       for (let k = 0; k < 5; k++) { x += K[k] * Math.cos(4 * Math.PI * k / 5); y += K[k] * Math.sin(4 * Math.PI * k / 5); }
@@ -1758,11 +1758,11 @@ function initGlass() {
       }
       return F;
     };
-    // The ball: the decagon of the tiling, each rhombus folded along a diagonal into two triangles (the fat ones
+    // The sphere: the decagon of the tiling, each rhombus folded along a diagonal into two triangles (the fat ones
     // along the short diagonal, which gives the inner pentagon, the thin ones along the short diagonal, which
     // continues the five spokes), its corners raised onto a sphere of radius tau around the centre of the
     // rhombic icosahedron.  The upper half is the decagon of the tiling below, the lower half the same decagon
-    // turned by 36 degrees; together they are the convex hull of the 22 corners.  Seen from above, the ball shows
+    // turned by 36 degrees; together they are the convex hull of the 22 corners.  Seen from above, the sphere shows
     // exactly the tiles beneath it.
     const TAU = (1 + Math.sqrt(5)) / 2;
     const ball = D => {
@@ -1785,7 +1785,7 @@ function initGlass() {
     for (const Q of floor) for (const F of faces(Q.K)) quads.push({ v: F.v, kind: 0, tri: F.tri });
     const nFloor = quads.length;
     for (const D of decagons.filter(D => D.r < P.rmax).sort((a, b) => a.r - b.r)) {
-      const sph = { quads: [], centre: D.r < 0.1 };                   // the central ball: clear, or glowing white
+      const sph = { quads: [], centre: D.r < 0.1 };                   // the central sphere: clear, or glowing white
       let faces;
       if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
       else faces = icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos));
@@ -1881,7 +1881,7 @@ function initGlass() {
           const b = (A[0] * (R1 * d2 - R2 * d1) - R0 * (A[1] * d2 - A[2] * d1) + d0 * (A[1] * R2 - A[2] * R1)) / det;
           if (b < 0 || b > (Q.tri ? 1 - a : 1)) continue;
           const tt = (A[0] * (B[1] * R2 - B[2] * R1) - B[0] * (A[1] * R2 - A[2] * R1) + R0 * (A[1] * B[2] - A[2] * B[1])) / det;
-          if (Q.centre) { if (tt > 1e-5 && tt < tC) tC = tt; }          // passes through the central ball
+          if (Q.centre) { if (tt > 1e-5 && tt < tC) tC = tt; }          // passes through the central sphere
           else if (tt > 1e-5 && tt < best) { best = tt; hit = j; hu = a; hv = b; }
         }
         if (hit >= 0 && best < s - cell) break;
@@ -1914,7 +1914,7 @@ function initGlass() {
         }
         return SKY;
       })();
-      // the central ball in front of what the ray meets: it glows and lets the rest of the light through
+      // the central sphere in front of what the ray meets: it glows and lets the rest of the light through
       return tC < best && glow > 0 ? seen.map(v => v * (1 - 0.97 * glow)) : seen;
     }
     // faces i0..i1-1: four corners of three colours each (glass faces: once, in the middle, repeated)
@@ -1934,7 +1934,7 @@ function initGlass() {
           return acc.map(x => x / NR);
         };
         const o = 12 * (qi - i0);
-        if (Q.centre) continue;                                          // the central ball makes its own light
+        if (Q.centre) continue;                                          // the central sphere makes its own light
         if (Q.kind) { const c = at(Q.cen); for (let k = 0; k < 4; k++) out.set(c, o + 3 * k); }
         else Q.v.forEach((p, k) => out.set(at(p), o + 3 * k));
       }
@@ -2034,7 +2034,7 @@ function initGlass() {
       for (int i = 0; i < 3; i++) c = mix(c, gc[i + 1], smoothstep(gr[i], gr[i + 1], r));
       return c * ${GI.toFixed(3)} / (1.0 + r * r / ${(FALL * FALL).toFixed(1)}) * ${FLOOR_MEAN.toFixed(3)};
     }
-    // 1 where a ray from p along d meets the central ball (taken as the sphere around it)
+    // 1 where a ray from p along d meets the central sphere (taken as the sphere around it)
     float meetsCentre(vec3 p, vec3 d) {
       vec3 o = p - cc; float b = dot(o, d), q = dot(o, o) - 2.618, h = b * b - q;
       return h > 0.0 && -b + sqrt(h) > 0.0 && q > 0.0 ? 1.0 : 0.0;
@@ -2065,7 +2065,7 @@ function initGlass() {
       vec3 env = (seenAlong(vp, rd) + seenAlong(vp, normalize(rd + bw * t1)) + seenAlong(vp, normalize(rd - bw * t1))
                 + seenAlong(vp, normalize(rd + bw * t2)) + seenAlong(vp, normalize(rd - bw * t2))) / 5.0;
       if (centre > 0.5) {
-        // the central ball: the same faceted glass with a light inside.  The light is brightest where it crosses the
+        // the central sphere: the same faceted glass with a light inside.  The light is brightest where it crosses the
         // most glass, the glass tints it a little more where it is thick, and every triangle passes it on a little
         // differently according to how squarely it faces us; on top, the frosted reflection and the seams.
         float sh = pow(clamp(t / 3.236, 0.0, 1.0), 1.6);               // share of the full path through the middle
@@ -2074,13 +2074,13 @@ function initGlass() {
         gl_FragColor = vec4(pow(tone(lit * exposure), vec3(1.0 / 2.2)), 1.0 - 0.95 * glowA);
         return;
       }
-      // the glowing ball: a reflection blurred by the frosting, and matte light on the faces that look at it
+      // the glowing sphere: a reflection blurred by the frosting, and matte light on the faces that look at it
       float lobe = 0.0, diff = 0.0;
       if (glowA > 0.0) {
         vec3 tc = cc - vp; float dc = length(tc), sa = min(1.0, 1.618 / dc), a = asin(sa), w = 0.02 + 0.6 * frost;
         float th = acos(clamp(dot(rd, tc) / dc, -1.0, 1.0));
         lobe = a * a / (a * a + w * w) * exp(-th * th / (a * a + w * w));
-        // frosted glass scatters light, so faces near the ball brighten even when they do not face it squarely
+        // frosted glass scatters light, so faces near the sphere brighten even when they do not face it squarely
         diff = 0.9 * frost * sa * sa * max((dot(vn, tc) / dc + 0.6) / 1.6, 0.0);
       }
       // of the light that the glass stops, a share is scattered back out (milky glass), the rest absorbed (smoky glass)
@@ -2188,7 +2188,7 @@ function initGlass() {
     try { if (gl) draw(); else draw2D(); } catch (err) { problem(String(err && err.stack || err)); }
   }
 
-  // ---- without WebGL: the floor tile by tile from the back, then each ball from the back, its near faces filled
+  // ---- without WebGL: the floor tile by tile from the back, then each sphere from the back, its near faces filled
   // with the share of light that the glass stops (one value per face, from the path through its middle) ----
   const toDisplay = x => Math.pow(Math.min(1, Math.max(0, x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14))), 1 / 2.2);
   function glowAt(x, y) { return Math.hypot(x, y) < scene.R ? emission(x, y).map(v => v * FLOOR_MEAN) : [0, 0, 0]; }
@@ -2219,7 +2219,7 @@ function initGlass() {
     fl.sort((a, b) => b[1] - a[1]);
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.6;
     for (const [pts, , col] of fl) { path(pts); ctx.fillStyle = rgb(col); ctx.fill(); ctx.strokeStyle = rgb(col.map(x => x * 0.82)); ctx.stroke(); }
-    // lines: the transparent ball in the centre, and optionally the upper tiling
+    // lines: the transparent sphere in the centre, and optionally the upper tiling
     const wire = () => { ctx.lineWidth = 1; ctx.strokeStyle = `rgba(82, 82, 87, ${0.9 - 0.55 * glowNow()})`; for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); } };
     const centreBall = scene.spheres.find(S => S.centre);
     if (!centreBall) wire();
@@ -2231,7 +2231,7 @@ function initGlass() {
     const order = scene.spheres.map(S => [S, -dot3(S.c.map((x, k) => x - cam.eye[k]), cam.Cw)]).sort((a, b) => b[1] - a[1]);
     const g = glowNow();
     for (const [S] of order) {
-      if (S.centre) {                                                  // the central ball, glowing
+      if (S.centre) {                                                  // the central sphere, glowing
         if (g <= 0) { wire(); continue; }
         const a = 0.95 * g, R = (1 + Math.sqrt(5)) / 2, tint = [1, 1.08, 1.2];
         for (const Q of S.quads) {
@@ -2290,7 +2290,7 @@ function initGlass() {
     gl.useProgram(PL.p); setCam(PL, cam); useAttribs(PL, [['p', 'lines', 3]]);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const centreBall = scene.spheres.find(S => S.centre);
-    const wireAlpha = () => 0.9 - 0.55 * glowNow();                  // dark lines on the clear ball, pencil grey on the white
+    const wireAlpha = () => 0.9 - 0.55 * glowNow();                  // dark lines on the clear sphere, pencil grey on the white
     if (!centreBall) { gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, wireAlpha()); gl.drawArrays(gl.LINES, 0, scene.nWire); }
     if (document.getElementById('gs-outline').checked) { gl.uniform4f(PL.u.col, 0.95, 0.95, 1.0, 0.22); gl.drawArrays(gl.LINES, scene.nWire, scene.nUpper); }
     // the glass, sphere by sphere from the back to the front: first the far side, then the near side
@@ -2330,7 +2330,7 @@ function initGlass() {
   }
 
   // ---------------- building and lighting, in slices so that the page stays responsive ----------------
-  const RINGS = [0, 4.5, 8.5, 11.5, 14, 16, 19.5, 39];   // radii out to which decagons carry a ball; the last: all of the disc
+  const RINGS = [0, 4.5, 8.5, 11.5, 14, 16, 19.5, 39];   // radii out to which decagons carry a sphere; the last: all of the disc
   function settings() {
     return { steps: +document.getElementById('gs-height').value, rmax: RINGS[+document.getElementById('gs-rings').value], ceilZ: +document.getElementById('gs-up-height').value };
   }
@@ -2345,7 +2345,7 @@ function initGlass() {
   function lightDone() {
     uploadLight(); request(); job = null;
     if (wantSave) { wantSave = false; setTimeout(savePicture, 50); }
-    statusEl.textContent = `${scene.spheres.filter(S => !S.centre).length} glass balls.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
+    statusEl.textContent = `${scene.spheres.filter(S => !S.centre).length} glass spheres.` + (gl ? '' : ' Drawn in a simpler way, because WebGL is switched off in this browser.');
   }
   function relight() {
     const gen = ++lightGen, quads = scene.quads, total = quads.length, CHUNK = 200;
@@ -2459,7 +2459,7 @@ function initGlass() {
       canvas.toBlob(blob => {
         if (blob) {
           const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob); a.download = `penrose-glass-balls-${W}x${H}.png`;
+          a.href = URL.createObjectURL(blob); a.download = `penrose-glass-spheres-${W}x${H}.png`;
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 10000);
         } else problem('the browser could not save the picture');

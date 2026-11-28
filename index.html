@@ -266,14 +266,14 @@
 </section>
 
 <section id="glass">
-<h2>Glass balls over a glowing tiling</h2>
+<h2>Glass spheres over a glowing tiling</h2>
 
 <figure class="narrow">
-  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ce/Roger-Penrose-Kachelstruktur.jpg" width="1131" height="835" loading="lazy" alt="Oil painting by Urs Schmid: a Penrose tiling glowing white in the centre and yellow, red and violet further out, with dark balls sitting on it.">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/c/ce/Roger-Penrose-Kachelstruktur.jpg" width="1131" height="835" loading="lazy" alt="Oil painting by Urs Schmid: a Penrose tiling glowing white in the centre and yellow, red and violet further out, with dark spheres sitting on it.">
   <figcaption>Urs Schmid, oil painting of a Penrose tiling, 1995. Photograph by Urs Schmid, licence CC&nbsp;BY-SA, from <a href="https://de.wikipedia.org/wiki/Datei:Roger-Penrose-Kachelstruktur.jpg">Wikimedia Commons</a>.</figcaption>
 </figure>
 
-<p>The painter Urs Schmid made this picture of a tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> in 1995. The dark balls seem to float in front of the glowing tiles, and yet each of them fits the pattern exactly. Little else is known about the painting. With the fifth direction, we can build a picture like it step by step.</p>
+<p>The painter Urs Schmid made this picture of a tiling of <a href="https://www.britannica.com/biography/Roger-Penrose">Roger Penrose</a> in 1995. The dark shapes are shaded like closed, convex spheres: each is bright on the side that faces the glowing centre and dark on the far side. To the eye they float in front of the tiles, and yet each of them fits the pattern exactly. What Schmid himself had in mind we do not know, and little else is known about the painting. With the fifth direction, we can build a picture like it step by step.</p>
 
 <p>Take Wieringa's roof and lift a copy of it one step along the fifth direction. The copy rises straight up, by two and a half edge lengths. Seen from above, nothing has changed: the fifth direction casts no shadow.</p>
 
@@ -282,14 +282,14 @@
   <figcaption>Wieringa's roof and a copy lifted one step along the fifth direction (left). From above the two are one and the same tiling (right).</figcaption>
 </figure>
 
-<p>Now look at the centre of the tiling. Five fat tiles meet in a star, and five thin tiles close the star into a decagon. In the roof this decagon is a small peak. Ten more golden rhombi close the peak from below into a solid, the rhombic icosahedron; its lowest and its highest corner are exactly one step apart along the fifth direction. The painter's balls are rounder. Cut every tile of the decagon in two along its short diagonal, push the corners out onto a sphere, close the ball from below in the same way, and you have one.</p>
+<p>Now look at the centre of the tiling. Five fat tiles meet in a star, and five thin tiles close the star into a decagon. In the roof this decagon is a small peak. Ten more golden rhombi close the peak from below into a solid, the rhombic icosahedron; its lowest and its highest corner are exactly one step apart along the fifth direction. The painter's spheres are rounder. The pencil lines in the white centre of the painting show where their triangles come from: every tile of the decagon is cut in two along its short diagonal. Push the corners of the triangles out onto a sphere, close it from below in the same way, and you have a painter's sphere.</p>
 
 <figure>
-  <img src="img/glass_decagon.webp?v=87006467dc" width="2298" height="1508" loading="lazy" alt="Top row: three decagons seen from above, the last one divided into triangles. Bottom row: the same from the side, a low peak of ten rhombi, a solid of twenty rhombi, and a ball of triangles.">
-  <figcaption>From above (top row), all three look like the decagon of the tiling. From the side (bottom row): the decagon as it sits in the roof, the rhombic icosahedron, and the painter's ball.</figcaption>
+  <img src="img/glass_decagon.webp?v=87006467dc" width="2298" height="1508" loading="lazy" alt="Top row: three decagons seen from above, the last one divided into triangles. Bottom row: the same from the side, a low peak of ten rhombi, a solid of twenty rhombi, and a sphere of triangles.">
+  <figcaption>From above (top row), all three look like the decagon of the tiling. From the side (bottom row): the decagon as it sits in the roof, the rhombic icosahedron, and the painter's sphere.</figcaption>
 </figure>
 
-<p>The painter's ball is the decagon, folded. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays flat. Folding the tiles onto a ball is the painter's own step.</p>
+<p>The painter's sphere is the decagon, folded. The fold itself is not in the grid: however the five-dimensional grid is lifted or turned, every tile stays flat. Folding the tiles onto a sphere is the painter's own step.</p>
 
 <h3>The painter's roof</h3>
 
@@ -311,11 +311,11 @@
 
 <h3>The glass picture</h3>
 
-<p>Below, the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction. It is made of clear glass, except over the decagons, where it closes into painter's balls of smoky glass, 240 of them. Where they sit is decided by the hidden plane, so they form a quasicrystal of their own. A second glowing copy of the tiling hangs above the balls and lights them from the front. The button "painter's roof" lays the folded roof under the glass.</p>
+<p>Below, the tiling glows. Above it hangs the same tiling, lifted two steps along the fifth direction. It is made of clear glass, except over the decagons, where it closes into painter's spheres of smoky glass, 240 of them. Where they sit is decided by the hidden plane, so they form a quasicrystal of their own. A second glowing copy of the tiling hangs above the spheres and lights them from the front. The button "painter's roof" lays the folded roof under the glass.</p>
 
 <figure id="glass-viewer">
   <div class="panel">
-    <canvas id="gs-canvas" tabindex="0" aria-label="Glass balls over a glowing Penrose tiling. Drag to turn; click and scroll, or pinch, to go closer."></canvas>
+    <canvas id="gs-canvas" tabindex="0" aria-label="Glass spheres over a glowing Penrose tiling. Drag to turn; click and scroll, or pinch, to go closer."></canvas>
     <div class="controls">
       <span class="choice" role="group" aria-label="View">
         <button type="button" data-view="top" aria-pressed="true">from above</button>
@@ -330,7 +330,7 @@
         <button type="button" data-grad="sunset" aria-pressed="true">sunset</button>
       </span>
       <span class="choice" role="group" aria-label="Faces of the spheres">
-        <button type="button" data-shape="ball" aria-pressed="true">balls</button>
+        <button type="button" data-shape="ball" aria-pressed="true">spheres</button>
         <button type="button" data-shape="rhombic" aria-pressed="false">golden rhombi</button>
       </span>
       <span class="choice" role="group" aria-label="The glowing tiling">
@@ -354,7 +354,7 @@
       <span class="status grow" id="gs-status" aria-live="polite"></span>
     </div>
   </div>
-  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass stops over one tile edge; at 100&nbsp;% none comes through. Milkiness is the share of the stopped light that the glass scatters back, so that it shows the colours around it, instead of absorbing it like smoky glass. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. The glowing tiling is Wieringa's roof of golden rhombi, or the painter's roof: every rhombus cut along its short diagonal into two triangles, as on the balls, and every corner lowered by 0.35&nbsp;|<i>x</i><sub>⊥</sub>|², where <i>x</i><sub>⊥</sub> is the position of the corner in the hidden plane. This folds every rhombus along that diagonal, while the roof stays level on the large scale. Above the balls hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. Centre glow turns the clear ball in the middle into a white lamp, which also lights the tiles and balls around it; frosting makes the glass reflect its light softly instead of like a mirror. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
+  <figcaption>Drag to turn; click the picture and scroll, or pinch, to go closer; a double click steps back. Opacity is the share of light the glass stops over one tile edge; at 100&nbsp;% none comes through. Milkiness is the share of the stopped light that the glass scatters back, so that it shows the colours around it, instead of absorbing it like smoky glass. Height is the number of steps between the two tilings, and spheres how far out from the centre the decagons carry one. The glowing tiling is Wieringa's roof of golden rhombi, or the painter's roof: every rhombus cut along its short diagonal into two triangles, as on the spheres, and every corner lowered by 0.35&nbsp;|<i>x</i><sub>⊥</sub>|², where <i>x</i><sub>⊥</sub> is the position of the corner in the hidden plane. This folds every rhombus along that diagonal, while the roof stays level on the large scale. Above the spheres hangs a glowing copy of the tiling, or a sheet that reflects the glow of the tiling back down, or nothing; the slider beside them sets its height. Centre glow turns the clear sphere in the middle into a white lamp, which also lights the tiles and spheres around it; frosting makes the glass reflect its light softly instead of like a mirror. With the outline on, the clear upper tiling is drawn as lines. The button saves the current view as a PNG picture of 3840 by 2160 pixels, the size of a 4K television.</figcaption>
 </figure>
 </section>
 </div>
@@ -383,6 +383,6 @@
 <footer>Tilings computed in your browser from de Bruijn's pentagrid. Type: TeX Gyre Adventor and Pagella.</footer>
 
 <script src="data/roofs.js?v=8d4e46d204"></script>
-<script src="js/site.js?v=c6cf0b794f"></script>
+<script src="js/site.js?v=05ea2a22e6"></script>
 </body>
 </html>
