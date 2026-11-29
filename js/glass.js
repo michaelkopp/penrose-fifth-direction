@@ -258,8 +258,8 @@ export function initGlass() {
     }
     const wire = [];
     for (const D of decagons.filter(D => D.r < 0.1)) {
-      if (P.shape === 'ball') wire.push(...ball(D).top);                // the painted centre shows only the upper half
-      else wire.push(...glass(D));
+      if (P.shape === 'ball') { const b = ball(D); wire.push(...b.top, ...b.bottom); }   // the whole solid: the glowing
+      else wire.push(...glass(D));                                       // sphere hides the lines behind it
     }
     const upper = floor.flatMap(Q => faces(Q.K.map(K => K.map(x => x + P.steps))).map(F => F.v));
     return finishScene({ quads, spheres, wire, upper, nFloor, zf });
@@ -286,7 +286,7 @@ export function initGlass() {
       const sph = { quads: [], centre: S.r < 0.1, c: [top[0], top[1], h - PHI / 2] };
       for (const v of cap.concat(under)) { const Q = { v: v.map(p => p.slice()), kind: 1, tri: true, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
       spheres.push(sph);
-      if (sph.centre) wire.push(...cap.map(v => v.map(p => p.slice())));   // the painted centre shows only the upper half
+      if (sph.centre) wire.push(...cap.concat(under).map(v => v.map(p => p.slice())));   // hidden behind the glow, if any
     }
     for (const q of tiles) upper.push([q.N, q.S, q.X, q.S2].map(i => at(i, lift)));
     const zf = tiles.reduce((s, q) => s + V[q.S][2], 0) / tiles.length;
@@ -612,6 +612,7 @@ export function initGlass() {
     const planes = S => { const NRM = [], OFF = []; for (const Q of S.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - S.c[k]))); } return { NRM, OFF }; };
     if (scene.spheres.length) sphereNO = planes(scene.spheres[0]);
     if (scene.icosahedra) for (const S of scene.spheres) S.NO = planes(S);
+    wireFaces();
     if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
     const fp = new Float32Array(18 * nFloor), fuv = new Float32Array(12 * nFloor), ft = new Float32Array(6 * nFloor);
@@ -633,6 +634,29 @@ export function initGlass() {
     scene.wire.forEach(pushEdges); scene.nWire = lines.length / 3;
     scene.upper.forEach(pushEdges); scene.nUpper = lines.length / 3 - scene.nWire;
     buffer('lines', new Float32Array(lines));
+  }
+  // The faces of the central solid with their outward normals, and the edges that the opaque glowing solid lets one see:
+  // those of the faces turned towards the eye, each drawn once.
+  function wireFaces() {
+    const S = scene.spheres.find(S => S.centre), mean = F => [0, 1, 2].map(k => F.reduce((a, p) => a + p[k], 0) / F.length);
+    scene.wireF = scene.wire.map(F => {
+      const cen = mean(F), A = F[1].map((x, k) => x - F[0][k]), B = F[2].map((x, k) => x - F[0][k]);
+      let n = cross(A, B); const c = S ? S.c : [cen[0], cen[1], cen[2] - 1];
+      if (dot3(n, cen.map((x, k) => x - c[k])) < 0) n = n.map(x => -x);
+      return { F, cen, n };
+    });
+  }
+  function frontWire(cam) {
+    const seen = new Set(), out = [], key = p => p.map(x => x.toFixed(4)).join(',');
+    for (const { F, cen, n } of scene.wireF) {
+      const d = view.persp ? cen.map((x, k) => x - cam.eye[k]) : cam.Cw.map(x => -x);
+      if (dot3(n, d) >= 0) continue;
+      for (let k = 0; k < F.length; k++) {
+        const a = F[k], b = F[(k + 1) % F.length], ka = key(a), kb = key(b), e = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        if (!seen.has(e)) { seen.add(e); out.push([a, b]); }
+      }
+    }
+    return out;
   }
   function uploadLight() {
     if (!gl) return;
@@ -721,7 +745,11 @@ export function initGlass() {
     ctx.lineJoin = 'round'; ctx.lineWidth = 0.6;
     for (const [pts, , col] of fl) { path(pts); ctx.fillStyle = rgb(col); ctx.fill(); ctx.strokeStyle = rgb(col.map(x => x * 0.82)); ctx.stroke(); }
     // lines: the transparent sphere in the centre, and optionally the upper tiling
-    const wire = () => { ctx.lineWidth = 1; ctx.strokeStyle = `rgba(82, 82, 87, ${0.9 - 0.55 * glowNow()})`; for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); } };
+    const wire = () => {
+      ctx.lineWidth = 1; ctx.strokeStyle = `rgba(82, 82, 87, ${0.9 - 0.55 * glowNow()})`;
+      if (glowNow() > 0 && scene.wireF) for (const E of frontWire(cam)) { path(E.map(sp)); ctx.stroke(); }
+      else for (const F of scene.wire) { path(F.map(sp)); ctx.stroke(); }
+    };
     const centreBall = scene.spheres.find(S => S.centre);
     if (!centreBall) wire();
     if (document.getElementById('gs-outline').checked) { ctx.strokeStyle = 'rgba(242, 242, 255, 0.22)'; for (const F of scene.upper) { path(F.map(sp)); ctx.stroke(); } }
@@ -820,8 +848,11 @@ export function initGlass() {
         if (S.centre) {
           if (g > 0) { gl.uniform1f(u.back, 0); gl.drawArrays(gl.TRIANGLES, per * i, per); }
           // its outline on top of it, then back to the glass
-          gl.useProgram(PL.p); useAttribs(PL, [['p', 'lines', 3]]); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-          gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, wireAlpha()); gl.drawArrays(gl.LINES, 0, scene.nWire);
+          gl.useProgram(PL.p); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform4f(PL.u.col, 0.32, 0.32, 0.34, wireAlpha());
+          if (g > 0) {                                                   // opaque: only the edges in front
+            const E = frontWire(cam); buffer('front', new Float32Array(E.flat(2)));
+            useAttribs(PL, [['p', 'front', 3]]); gl.drawArrays(gl.LINES, 0, 2 * E.length);
+          } else { useAttribs(PL, [['p', 'lines', 3]]); gl.drawArrays(gl.LINES, 0, scene.nWire); }
           gl.useProgram(PG.p); useAttribs(PG, glassAttribs); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
           continue;
         }
