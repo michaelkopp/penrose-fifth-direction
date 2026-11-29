@@ -566,13 +566,14 @@ export function initGlass() {
       vec3 env = (seenAlong(vp, rd) + seenAlong(vp, normalize(rd + bw * t1)) + seenAlong(vp, normalize(rd - bw * t1))
                 + seenAlong(vp, normalize(rd + bw * t2)) + seenAlong(vp, normalize(rd - bw * t2))) / 5.0;
       if (centre > 0.5) {
-        // the central sphere: the same faceted glass with a light inside.  The light is brightest where it crosses the
-        // most glass, the glass tints it a little more where it is thick, and every triangle passes it on a little
-        // differently according to how squarely it faces us; on top, the frosted reflection and the seams.
+        // the central sphere: the same faceted glass with a light inside, opaque whatever the opacity.  It shows the lamp
+        // at full power whatever the glow, which sets only how much it lights its surroundings.  The light is brightest
+        // where it crosses the most glass, the glass tints it a little more where it is thick, and every triangle passes
+        // it on a little differently according to how squarely it faces us; on top, the frosted reflection and the seams.
         float sh = pow(clamp(t / 3.236, 0.0, 1.0), 1.6);               // share of the full path through the middle
-        vec3 inner = glowA * glowL * 0.75 * (0.12 + 0.88 * sh) * (0.4 + 0.6 * c * c) * exp(-0.06 * tint * max(t, 0.0));
+        vec3 inner = glowL * 1.2 * (0.3 + 0.7 * sh) * (0.55 + 0.45 * c * c) * exp(-0.06 * tint * max(t, 0.0));
         vec3 lit = (inner + 0.4 * F * env) * (1.0 - 0.35 * seam);
-        gl_FragColor = vec4(pow(tone(lit * exposure), vec3(1.0 / 2.2)), 1.0 - 0.95 * glowA);
+        gl_FragColor = vec4(pow(tone(lit * exposure), vec3(1.0 / 2.2)), 0.0);   // alpha: the share of what lies behind
         return;
       }
       // the glowing sphere: a reflection blurred by the frosting, and matte light on the faces that look at it
@@ -733,14 +734,14 @@ export function initGlass() {
     for (const [S] of order) {
       if (S.centre) {                                                  // the central sphere, glowing
         if (g <= 0) { wire(); continue; }
-        const a = 0.95 * g, R = (1 + Math.sqrt(5)) / 2, tint = [1, 1.08, 1.2];
+        const R = (1 + Math.sqrt(5)) / 2, tint = [1, 1.08, 1.2];
         for (const Q of S.quads) {
           let d = view.persp ? Q.cen.map((x, k) => x - cam.eye[k]) : cam.Cw.map(x => -x); const dl = Math.hypot(...d); d = d.map(x => x / dl);
           if (dot3(Q.N, d) >= 0) continue;
           const r = Q.cen.map((x, k) => x - S.c[k]), b = dot3(r, d), t = -b + Math.sqrt(Math.max(b * b - dot3(r, r) + R * R, 0));
           const c = Math.max(-dot3(Q.N, d), 0), sh = Math.pow(Math.min(1, t / 3.236), 1.6);
-          const col = GLOW_L.map((x, k) => toDisplay(x * g * 0.75 * (0.12 + 0.88 * sh) * (0.4 + 0.6 * c * c) * Math.exp(-0.06 * tint[k] * t) * EXPOSURE));
-          ctx.globalAlpha = a; path(Q.v.map(sp)); ctx.fillStyle = rgb(col.map(x => Math.min(1, x / a))); ctx.fill();
+          const col = GLOW_L.map((x, k) => toDisplay(x * 1.2 * (0.3 + 0.7 * sh) * (0.55 + 0.45 * c * c) * Math.exp(-0.06 * tint[k] * t) * EXPOSURE));
+          ctx.globalAlpha = 1; path(Q.v.map(sp)); ctx.fillStyle = rgb(col.map(x => Math.min(1, x))); ctx.fill();
         }
         wire();
         continue;
