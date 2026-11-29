@@ -1888,17 +1888,33 @@ function initGlass() {
       const phi = D.pit ? 0 : Math.PI / 5;                            // the inner corners of the decagon of the tiling
       return { c, top: half(phi, 1), bottom: half(phi + Math.PI / 5, -1) };
     };
-    // The glass of roof tiles is built like the floor.  Over Wieringa's roof it is the rhombic icosahedron of golden
-    // rhombi.  Over the corner roofs every face of the rhombic icosahedron is cut along its short diagonal, and the
-    // corner rule acts on its corners: the two rings of five, where two fat faces and a thin one meet with their blunt
-    // angles, move away from the equator by 2 RIDGE, while the poles and the equator stay.  The solid stays convex
-    // (strictly, for RIDGE < 1/4), with 22 corners and 40 triangles, like a painter's sphere.
+    // The glass of roof tiles is made of the roof itself: the decagon of the upper plane, as the roof has it, and its
+    // point reflection in the centre of the rhombic icosahedron, the two halves sharing the rim of the roof's decagon
+    // (where a rim corner of the painter's roof is raised or lowered, the reflected half takes its height from the
+    // roof).  Over Wieringa's roof this is the rhombic icosahedron of golden rhombi.  Over the painter's roof it is
+    // convex only where the decagon lies at a peak of Wieringa's roof; over the pits, whose tiles are creased upwards
+    // into the solid, no glass is drawn.  The level roof has no decagon that closes into a solid and carries none.
+    const sumK = K => K.reduce((x, y) => x + y, 0);
     const glass = D => {
       const B = D.bottom.map(x => x + P.steps), F = icosahedron(B), at = posAt(D);
       if (P.shape === 'rhombic' || !corner) return F.map(Q => Q.map(at));
-      const s0 = B.reduce((x, y) => x + y, 0);
-      const out = K => { const p = at(K), m = K.reduce((x, y) => x + y, 0) - s0; p[2] += m === 4 ? 2 * RIDGE : m === 1 ? -2 * RIDGE : 0; return p; };
-      return F.flatMap(Q => cut(Q, Q.map(out)));
+      if (P.roof === 'six') return null;
+      const s0 = sumK(B), c = pos(B); c[2] += 2.5 * lam;
+      const own = K => { const m = sumK(K) - s0; return D.pit ? m <= 3 : m >= 2; };     // the half in the roof, rim included
+      const at3 = K => {
+        if (own(K)) return posR(K);
+        const p = posR(K.map((x, k) => 2 * B[k] + 1 - x));                      // the mirror image in the roof's half
+        return [2 * c[0] - p[0], 2 * c[1] - p[1], 2 * c[2] - p[2]];
+      };
+      const T = F.flatMap(Q => cut(Q, Q.map(at3)));
+      // convex: no corner outside the plane of any face
+      const V = T.flat(), m = [0, 1, 2].map(k => V.reduce((a, p) => a + p[k], 0) / V.length);
+      for (const [a, b, d] of T) {
+        let n = cross(b.map((x, k) => x - a[k]), d.map((x, k) => x - a[k])); const l = Math.hypot(...n); n = n.map(x => x / l);
+        if (dot3(n, m.map((x, k) => x - a[k])) > 0) n = n.map(x => -x);
+        if (V.some(p => dot3(n, p.map((x, k) => x - a[k])) > 1e-9)) return null;
+      }
+      return T;
     };
     const quads = [], spheres = [];
     for (const Q of floor) for (const F of faces(Q.K)) quads.push({ v: F.v, kind: 0, tri: F.tri });
@@ -1907,14 +1923,14 @@ function initGlass() {
       const sph = { quads: [], centre: D.r < 0.1 };                   // the central sphere: clear, or glowing white
       let faces;
       if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
-      else faces = glass(D);
+      else if (!(faces = glass(D))) continue;                             // roof tiles that do not close into a convex solid
       for (const v of faces) { const Q = { v, kind: 1, tri: v.length === 3, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
       spheres.push(sph);
     }
     const wire = [];
     for (const D of decagons.filter(D => D.r < 0.1)) {
       if (P.shape === 'ball') { const b = ball(D); wire.push(...b.top, ...b.bottom); }   // the whole solid: the glowing
-      else wire.push(...glass(D));                                       // sphere hides the lines behind it
+      else wire.push(...(glass(D) || []));                               // sphere hides the lines behind it
     }
     const upper = floor.flatMap(Q => faces(Q.K.map(K => K.map(x => x + P.steps))).map(F => F.v));
     return finishScene({ quads, spheres, wire, upper, nFloor, zf });
@@ -2264,9 +2280,10 @@ function initGlass() {
     for (const [nm, buf, size] of list) { const l = prog.a[nm]; if (l === undefined || l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, bufs[buf]); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 0, 0); }
   }
   function uploadGeometry() {
-    const planes = S => { const NRM = [], OFF = []; for (const Q of S.quads.slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - S.c[k]))); } return { NRM, OFF }; };
+    // the planes through which a ray leaves a solid: its 20 faces, or one triangle of every folded face
+    const planes = S => { const NRM = [], OFF = []; for (const Q of (S.quads.length > 20 ? S.quads.filter((_, i) => i % 2 === 0) : S.quads).slice(0, 20)) { NRM.push(...Q.N); OFF.push(dot3(Q.N, Q.v[0].map((x, k) => x - S.c[k]))); } return { NRM, OFF }; };
     if (scene.spheres.length) sphereNO = planes(scene.spheres[0]);
-    if (scene.icosahedra) for (const S of scene.spheres) S.NO = planes(S);
+    if (scene.icosahedra || P.shape === 'roof') for (const S of scene.spheres) S.NO = planes(S);
     wireFaces();
     if (!gl) return;
     const { quads, nFloor } = scene, n = quads.length, m = n - nFloor;
