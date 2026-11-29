@@ -1,23 +1,23 @@
-"""paper/fig/fig_painter_roof.jpg: Wieringa's roof (left) and the painter's roof with alpha = 0.35 (right) over the
-five-fold Penrose disc (gamma_k = 1/5), the tiles within radius 13.5 of the centre.  Each rhombus of the painter's
-roof is drawn as the two triangles of its short diagonal, the diagonal as a brass line.  Shading: a distant light
+"""paper/fig/fig_painter_roof.jpg: Wieringa's roof (left), the painter's roof (middle) and the level roof (right), with
+lam = 0.15, over the five-fold Penrose disc (gamma_k = 1/5), the tiles within radius 11 of the centre.  Each rhombus
+of the two folded roofs is drawn as the two triangles of its short diagonal, the diagonal as a brass line.  Shading: a distant light
 32 degrees above the horizon plus a little light from above.  Drawn by painter_roof.html in headless Chrome
 (needs playwright and Chrome, as render_roofs.py)."""
 import os, json, asyncio, threading, functools, http.server, tempfile
 import numpy as np
 from PIL import Image, ImageChops
 from sculpt import penrose_disc
+from painter_roof import stars_of, LEVEL, LAM
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 E = np.array([[np.cos(2 * np.pi * k / 5), np.sin(2 * np.pi * k / 5)] for k in range(5)])
-E2 = E[[(2 * k) % 5 for k in range(5)]]
 FAT, THIN = np.array([0.86, 0.80, 0.68]), np.array([0.55, 0.63, 0.82])
-RMAX = 13.5
+RMAX = 11.0
 
 
-def scene(tiles, alpha):
-    h = lambda K: K.sum() / 2 - alpha * ((K @ E2) @ (K @ E2))       # gamma_k = 1/5: y(K) = -sum K_k e_{2k}
+def scene(tiles, h, folded):
+    """h: the height of the lattice point K; folded: draw every tile as the two triangles of its short diagonal"""
     P3 = lambda K: np.array([*(K @ E), h(K)])
     sa, se = np.radians(255), np.radians(32)
     S = np.array([np.cos(se) * np.cos(sa), np.cos(se) * np.sin(sa), np.sin(se)])
@@ -27,14 +27,14 @@ def scene(tiles, alpha):
         if np.hypot(*x.mean(0)) > RMAX: continue
         long02 = np.linalg.norm(x[0] - x[2]) > np.linalg.norm(x[1] - x[3])
         fat = min(np.linalg.norm(x[0] - x[2]), np.linalg.norm(x[1] - x[3])) > 1.0
-        for c in ([(0, 1, 3), (1, 2, 3)] if long02 else [(0, 1, 2), (0, 2, 3)]):
+        for c in ([(0, 1, 3), (1, 2, 3)] if long02 else [(0, 1, 2), (0, 2, 3)]) if folded else [(0, 1, 2), (0, 2, 3)]:
             V = [P3(t[i]) for i in c]
             n = np.cross(V[1] - V[0], V[2] - V[0]); n /= np.linalg.norm(n); n = n if n[2] > 0 else -n
             lit = 0.28 * (0.6 + 0.4 * n[2]) + 0.9 * max(0, n @ S)
             tris.append([v.tolist() for v in V]); cols.append(np.clip((FAT if fat else THIN) * lit, 0, 1).tolist())
         for k in range(4): lines.append([P3(t[k]).tolist(), P3(t[(k + 1) % 4]).tolist(), 0])
         d = (1, 3) if long02 else (0, 2)
-        if alpha > 0: lines.append([P3(t[d[0]]).tolist(), P3(t[d[1]]).tolist(), 1])
+        if folded: lines.append([P3(t[d[0]]).tolist(), P3(t[d[1]]).tolist(), 1])
     return dict(tris=tris, cols=cols, lines=lines)
 
 
@@ -57,18 +57,24 @@ async def render(folder, names, outs):
 
 if __name__ == '__main__':
     tiles = np.asarray(penrose_disc(30.0)['tiles'], int)
+    star = stars_of(tiles)
+    lev = lambda K: LEVEL.get(star.get(tuple(K)), 0)
+    roofs = (('flat.json', lambda K: K.sum() / 2, False), ('painter.json', lambda K: K.sum() / 2 + LAM * lev(K), True),
+             ('level.json', lambda K: LAM * lev(K), True))
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(HERE, 'painter_roof.html')) as f: open(os.path.join(tmp, 'painter_roof.html'), 'w').write(f.read())
-        for a, nm in ((0.0, 'flat.json'), (0.35, 'folded.json')):
-            json.dump(scene(tiles, a), open(os.path.join(tmp, nm), 'w'))
-        outs = [os.path.join(tmp, 'flat.png'), os.path.join(tmp, 'folded.png')]
-        asyncio.run(render(tmp, ['flat.json', 'folded.json'], outs))
-        A, B = (Image.open(o).convert('RGB') for o in outs)
-        im = Image.new('RGB', (A.width + B.width + 20, A.height), A.getpixel((5, 5)))
-        im.paste(A, (0, 0)); im.paste(B, (A.width + 20, 0))
-    bg = Image.new('RGB', im.size, im.getpixel((5, 5)))
-    box = ImageChops.difference(im, bg).convert('L').point(lambda v: 255 if v > 12 else 0).getbbox()
-    box = (max(0, box[0] - 30), max(0, box[1] - 30), min(im.width, box[2] + 30), min(im.height, box[3] + 30))
+        for nm, h, folded in roofs: json.dump(scene(tiles, h, folded), open(os.path.join(tmp, nm), 'w'))
+        outs = [os.path.join(tmp, nm.replace('.json', '.png')) for nm, _, _ in roofs]
+        asyncio.run(render(tmp, [nm for nm, _, _ in roofs], outs))
+        ims = [Image.open(o).convert('RGB') for o in outs]
+    bg = ims[0].getpixel((5, 5))
+    def crop(im):
+        box = ImageChops.difference(im, Image.new('RGB', im.size, bg)).convert('L').point(lambda v: 255 if v > 12 else 0).getbbox()
+        return im.crop((max(0, box[0] - 20), max(0, box[1] - 20), min(im.width, box[2] + 20), min(im.height, box[3] + 20)))
+    ims = [crop(im) for im in ims]
+    H = max(im.height for im in ims); gap = 30
+    out_im = Image.new('RGB', (sum(im.width for im in ims) + gap * 2, H), bg); x = 0
+    for im in ims: out_im.paste(im, (x, (H - im.height) // 2)); x += im.width + gap
     out = os.path.join(os.path.dirname(HERE), 'paper', 'fig', 'fig_painter_roof.jpg')
-    im.crop(box).save(out, quality=92)
-    print(out, im.crop(box).size)
+    out_im.save(out, quality=92)
+    print(out, out_im.size)

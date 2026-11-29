@@ -1653,14 +1653,14 @@ function initRoof() {
 }
 
 // ---- glass.js ----
-// Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof of
-// golden rhombi, or the painter's roof: every rhombus folded along its short diagonal); above it the same
-// tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the complete decagons, where it
-// closes into glass spheres (the decagon folded onto a sphere) or rhombic icosahedra.  A third floor, Pentasia, is
-// a kite-dart tiling with every tile folded into two equilateral triangles, under glass icosahedra over its Suns.
-// Light: the glow of the floor and of a glowing copy of it (or a diffuse reflector) above, gathered once at
-// every corner; the glass dims what lies behind it by exp(-sigma s) over the path s through it.  Without WebGL a
-// simpler drawing on a 2D canvas.
+// Glass spheres over a glowing tiling.  The roof of the five-fold Penrose tiling gives off light (Wieringa's roof
+// of golden rhombi, the painter's roof or the 6-triangle roof: every rhombus folded along its short diagonal into a
+// ridge); above it the same tiling, lifted along the fifth direction b = (1,1,1,1,1), is clear except over the
+// complete decagons, where it closes into glass spheres (the decagon folded onto a sphere) or rhombic icosahedra.
+// A last floor, Pentasia, is a kite-dart tiling with every tile folded into two equilateral triangles, under glass
+// icosahedra over its Suns.  Light: the glow of the floor and of a glowing copy of it (or a diffuse reflector)
+// above, gathered once at every corner; the glass dims what lies behind it by exp(-sigma s) over the path s through
+// it.  Without WebGL a simpler drawing on a 2D canvas.
 function initGlass() {
   const DATA = window.ROOF_DATA && window.ROOF_DATA.glass;
   if (!DATA) return;
@@ -1694,8 +1694,8 @@ function initGlass() {
   }
   const GI = 1.6, FALL = 60, LAMP = 18, TRANS = 0.6, FLOOR_MEAN = 1 - TRANS + TRANS * 0.55;
   let grad = GRADS.sunset, upMode = 'copy', shape = 'ball';
-  let roof = 'wieringa';                                      // the glowing floor: Wieringa's roof, or the painter's (folded) roof
-  const FOLD = 0.35;                                          // painter's roof: every corner lowered by FOLD |x_perp|^2
+  let roof = 'wieringa';                                      // the glowing floor: Wieringa's roof, a corner roof, or Pentasia
+  const RIDGE = 0.15;                                         // corner roofs: corners raised by 2 RIDGE or lowered by RIDGE
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function emission(x, y) {
     const r = Math.hypot(x, y), f = GI / (1 + r * r / (FALL * FALL));
@@ -1778,24 +1778,41 @@ function initGlass() {
     const lam = 0.5, t = DATA.tiles, n = t.length, key = K => K.join(',');
     const pos = K => [K[0] * E[0][0] + K[1] * E[1][0] + K[2] * E[2][0] + K[3] * E[3][0] + K[4] * E[4][0],
       K[0] * E[0][1] + K[1] * E[1][1] + K[2] * E[2][1] + K[3] * E[3][1] + K[4] * E[4][1], lam * (K[0] + K[1] + K[2] + K[3] + K[4])];
-    // The painter's roof: the corner K lowered by FOLD |x_perp|^2, x_perp = sum K_k e'_k in the hidden plane (e'_k at
-    // angles 4 pi k / 5).  The lowering is the same for K and K + (1,1,1,1,1), and almost nil at the centres of the
-    // decagons, so the spheres keep their places.  It folds every rhombus along its short diagonal.
-    const perp2 = K => {
-      let x = 0, y = 0;
-      for (let k = 0; k < 5; k++) { x += K[k] * Math.cos(4 * Math.PI * k / 5); y += K[k] * Math.sin(4 * Math.PI * k / 5); }
-      return x * x + y * y;
+    // The corner roofs.  Every corner is raised or lowered by the kind of corner it is, that is by the angles of the
+    // tiles that meet there (in units of 36 degrees: 2 and 3 at the sharp and blunt corners of a fat rhombus, 1 and 4 at
+    // those of a thin one).  Where the blunt angles of two fat rhombi and one thin rhombus meet (3 3 4) the corner goes
+    // up by 2 RIDGE, where the sharp angle of a fat rhombus meets the blunt angles of two thin ones (2 4 4) it goes down
+    // by RIDGE, and all other corners stay.  Every rhombus then folds along its short diagonal into a ridge, as on the
+    // spheres.  The painter's roof starts from Wieringa's roof and needs eleven shapes of triangle; every decagon on a
+    // peak of Wieringa's roof becomes a convex dome, like the top of a sphere, and the spheres keep their places.  The
+    // six-triangle roof is level: every corner starts from the height of its plane, and the triangles come in six
+    // shapes; over it the spheres sit with their equators in the upper plane.
+    const corner = P.roof === 'six' || P.roof === 'painter';
+    const xyKey = K => { const p = pos(K); return Math.round(p[0] * 1e4) + ',' + Math.round(p[1] * 1e4); };
+    let level = null, sigMin = Infinity;
+    const plane0 = () => 0.5 * sigMin + 0.75;                 // the mean height of the floor of Wieringa's roof
+    const posR = K => {
+      const p = pos(K);
+      if (!corner) return p;
+      if (P.roof === 'six') {
+        const m = Math.round((K.reduce((x, y) => x + y, 0) - sigMin - 1.5) / 5);   // 0 for the floor, P.steps above
+        p[2] = plane0() + 5 * lam * m;
+      }
+      p[2] += RIDGE * (level.get(xyKey(K)) ?? 0);
+      return p;
     };
-    const posR = K => { const p = pos(K); if (P.roof === 'painter') p[2] -= FOLD * perp2(K); return p; };
-    // A rhombus of the floor as drawn: one quad, or (painter's roof) two triangles that meet along the short diagonal,
+    // A rhombus of the floor as drawn: one quad, or (corner roofs) two triangles that meet along the short diagonal,
     // each listed from the corner opposite that diagonal.  Every face gets corners of its own.
+    const cut = (Ks, V) => {
+      const [a, b, , d] = Ks, r = b.findIndex((x, k) => x !== a[k]), s = d.findIndex((x, k) => x !== a[k]);
+      const acute = E[r][0] * E[s][0] + E[r][1] * E[s][1] > 0;    // acute corner at a: the short diagonal is b-d
+      const T = acute ? [[0, 1, 3], [2, 3, 1]] : [[1, 2, 0], [3, 0, 2]];
+      return T.map(t => t.map(i => V[i].slice()));
+    };
     const faces = Ks => {
       const V = Ks.map(posR);
-      if (P.roof !== 'painter') return [{ v: V, tri: false }];
-      const [a, b, c, d] = Ks, r = b.findIndex((x, k) => x !== a[k]), s = d.findIndex((x, k) => x !== a[k]);
-      const fat = E[r][0] * E[s][0] + E[r][1] * E[s][1] > 0;      // acute corner at a: the short diagonal is b-d
-      const T = fat ? [[0, 1, 3], [2, 3, 1]] : [[1, 2, 0], [3, 0, 2]];
-      return T.map(t => ({ v: t.map(i => V[i].slice()), tri: true }));
+      if (!corner) return [{ v: V, tri: false }];
+      return cut(Ks, V).map(v => ({ v, tri: true }));
     };
     const add = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]++; return L; };
     const sub = (K, ...ks) => { const L = K.slice(); for (const k of ks) L[k]--; return L; };
@@ -1808,6 +1825,25 @@ function initGlass() {
       zsum += pos(K0)[2];
     }
     const zf = zsum / n;
+    if (corner) {
+      // the kind of every corner: the angles that meet there, in units of 36 degrees
+      const ang = new Map();
+      for (const Q of floor) {
+        const [a, b, , d] = Q.K, r = b.findIndex((x, k) => x !== a[k]), s = d.findIndex((x, k) => x !== a[k]);
+        const unit = E[r][0] * E[s][0] + E[r][1] * E[s][1] > 0 ? [2, 3, 2, 3] : [4, 1, 4, 1];
+        Q.K.forEach((K, i) => { const k = xyKey(K); if (!ang.has(k)) ang.set(k, []); ang.get(k).push(unit[i]); });
+        sigMin = Math.min(sigMin, a.reduce((x, y) => x + y, 0));
+      }
+      level = new Map();
+      for (const [k, L] of ang) {
+        if (L.reduce((x, y) => x + y, 0) !== 10) continue;     // corners on the rim of the disc stay
+        const st = L.slice().sort().join('');
+        level.set(k, st === '334' ? 2 : st === '244' ? -1 : 0);
+      }
+    }
+    // over the level six-triangle roof every sphere sits with its equator in the upper plane
+    const lift = D => P.roof !== 'six' ? 0 : plane0() + 5 * lam * P.steps - (pos(D.bottom.map(x => x + P.steps))[2] + 2.5 * lam);
+    const posAt = D => { const dz = lift(D); return dz ? (K => { const p = pos(K); p[2] += dz; return p; }) : pos; };
     const has = (K, j, k) => tiles.has(key(K) + ':' + Math.min(j, k) + ':' + Math.max(j, k));
     const seen = new Set(), decagons = [];
     for (const Q of floor) for (const K of Q.K) {
@@ -1837,7 +1873,7 @@ function initGlass() {
     // exactly the tiles beneath it.
     const TAU = (1 + Math.sqrt(5)) / 2;
     const ball = D => {
-      const B = D.bottom.map(x => x + P.steps), c = pos(B); c[2] += 2.5 * lam;
+      const B = D.bottom.map(x => x + P.steps), c = pos(B); c[2] += 2.5 * lam + lift(D);
       const half = (phi, sg) => {
         const I = [0, 1, 2, 3, 4].map(k => [Math.cos(phi + 2 * Math.PI * k / 5), Math.sin(phi + 2 * Math.PI * k / 5)]);
         const sum = (...v) => [v.reduce((a, p) => a + p[0], 0), v.reduce((a, p) => a + p[1], 0)];
@@ -1852,6 +1888,18 @@ function initGlass() {
       const phi = D.pit ? 0 : Math.PI / 5;                            // the inner corners of the decagon of the tiling
       return { c, top: half(phi, 1), bottom: half(phi + Math.PI / 5, -1) };
     };
+    // The glass of roof tiles is built like the floor.  Over Wieringa's roof it is the rhombic icosahedron of golden
+    // rhombi.  Over the corner roofs every face of the rhombic icosahedron is cut along its short diagonal, and the
+    // corner rule acts on its corners: the two rings of five, where two fat faces and a thin one meet with their blunt
+    // angles, move away from the equator by 2 RIDGE, while the poles and the equator stay.  The solid stays convex
+    // (strictly, for RIDGE < 1/4), with 22 corners and 40 triangles, like a painter's sphere.
+    const glass = D => {
+      const B = D.bottom.map(x => x + P.steps), F = icosahedron(B), at = posAt(D);
+      if (P.shape === 'rhombic' || !corner) return F.map(Q => Q.map(at));
+      const s0 = B.reduce((x, y) => x + y, 0);
+      const out = K => { const p = at(K), m = K.reduce((x, y) => x + y, 0) - s0; p[2] += m === 4 ? 2 * RIDGE : m === 1 ? -2 * RIDGE : 0; return p; };
+      return F.flatMap(Q => cut(Q, Q.map(out)));
+    };
     const quads = [], spheres = [];
     for (const Q of floor) for (const F of faces(Q.K)) quads.push({ v: F.v, kind: 0, tri: F.tri });
     const nFloor = quads.length;
@@ -1859,14 +1907,14 @@ function initGlass() {
       const sph = { quads: [], centre: D.r < 0.1 };                   // the central sphere: clear, or glowing white
       let faces;
       if (P.shape === 'ball') { const b = ball(D); sph.c = b.c; faces = b.top.concat(b.bottom); }
-      else faces = icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos));
+      else faces = glass(D);
       for (const v of faces) { const Q = { v, kind: 1, tri: v.length === 3, sphere: sph }; quads.push(Q); sph.quads.push(Q); }
       spheres.push(sph);
     }
     const wire = [];
     for (const D of decagons.filter(D => D.r < 0.1)) {
       if (P.shape === 'ball') wire.push(...ball(D).top);                // the painted centre shows only the upper half
-      else wire.push(...icosahedron(D.bottom.map(x => x + P.steps)).map(F => F.map(pos)));
+      else wire.push(...glass(D));
     }
     const upper = floor.flatMap(Q => faces(Q.K.map(K => K.map(x => x + P.steps))).map(F => F.v));
     return finishScene({ quads, spheres, wire, upper, nFloor, zf });
@@ -2100,7 +2148,7 @@ function initGlass() {
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const nm = gl.getActiveAttrib(p, i).name; a[nm] = gl.getAttribLocation(p, nm); }
     return { p, u, a };
   }
-  // The floor: rhombi (uv in the unit square) or, on the painter's roof, triangles (uv the weights of the second and
+  // The floor: rhombi (uv in the unit square) or, on the corner roofs, triangles (uv the weights of the second and
   // third corner; the edge between them is the fold along the short diagonal, drawn a little fainter).
   const PF = gl && program(`attribute vec3 p; attribute vec2 uv; attribute vec4 cr, cg, cb; attribute float tri;
     varying vec2 vuv; varying vec4 vr, vg, vb; varying float vt;${VCAM}

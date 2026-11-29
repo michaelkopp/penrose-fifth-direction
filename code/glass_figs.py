@@ -1,12 +1,13 @@
-"""Pictures for the website's section on glass spheres and the painter's roof (../img/):
+"""Pictures for the website's section on glass spheres and the folded roofs (../img/):
   glass_lift.webp      Wieringa's roof and its copy lifted one step along the fifth direction; the same from above
   glass_decagon.webp   the central decagon as it sits in the roof, the rhombic icosahedron and the painter's sphere,
                        from above (top row) and from the side (bottom row)
   glass_delaunay.webp  every rhombus cut along its short diagonal; the circle through each triangle
-  glass_roofs.webp     Wieringa's roof and the painter's roof (alpha = 0.35) over the same tiling
+  glass_roofs.webp     Wieringa's roof, the painter's roof folded from it and the 6-triangle roof folded from a level
+                       plane, over the same tiling
 Five-fold Penrose tiling, gamma_k = 1/5.  The 3D pictures are drawn by glass_figs.html in headless Chrome (needs
-playwright and Chrome, as render_roofs.py)."""
-import os, json, asyncio, threading, functools, http.server, tempfile
+playwright and Chrome, as render_roofs.py).  Arguments lift, decagon, roofs, delaunay make only those pictures."""
+import os, sys, json, asyncio, threading, functools, http.server, tempfile
 import numpy as np
 from PIL import Image
 from sculpt import penrose_disc
@@ -16,14 +17,13 @@ OUT = os.path.join(os.path.dirname(HERE), 'img')
 CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
 TAU = (1 + 5 ** 0.5) / 2
 E = np.array([[np.cos(2 * np.pi * k / 5), np.sin(2 * np.pi * k / 5)] for k in range(5)])
-E2 = E[[(2 * k) % 5 for k in range(5)]]
 ALU, BRASS = [0.50, 0.55, 0.62], [0.66, 0.53, 0.33]   # as the roof viewer: aluminium over fat, brass over thin tiles
 NIGHT = (0x1d, 0x22, 0x30)
 
 
-def pos(K, alpha=0.0):
+def pos(K):
     K = np.asarray(K)
-    return np.array([*(K @ E), K.sum() / 2 - alpha * ((K @ E2) @ (K @ E2))])
+    return np.array([*(K @ E), K.sum() / 2])
 
 
 def is_fat(K4):
@@ -48,10 +48,12 @@ class Scene:
         a, b, c, d = v
         self.tri(a, b, d, alb, (0, 1, 1), out); self.tri(c, d, b, alb, (0, 1, 1), out)
 
-    def roof_tile(self, K4, alpha, lift=0.0, diag=0.6):
+    def roof_tile(self, K4, height=None, lift=0.0, diag=0.6):
+        """height: the height of every corner K on a corner roof; None for Wieringa's roof, whose tiles stay flat"""
         alb = ALU if is_fat(K4) else BRASS
-        V = [pos(K, alpha) + [0, 0, lift] for K in K4]
-        if alpha == 0: self.quad(V, alb); return
+        V = [pos(K) + [0, 0, lift] for K in K4]
+        if height is None: self.quad(V, alb); return
+        for v, K in zip(V, K4): v[2] = height(K) + lift
         x = np.asarray(K4) @ E
         long02 = np.linalg.norm(x[0] - x[2]) > np.linalg.norm(x[1] - x[3])
         for t in ([0, 1, 3], [2, 3, 1]) if long02 else ([1, 2, 0], [3, 0, 2]):   # listed from the corner opposite the cut
@@ -66,6 +68,33 @@ CENTRES = (TILES @ E).mean(1)
 
 
 def disc(R): return [t for t, c in zip(TILES, CENTRES) if np.hypot(*c) <= R]
+
+
+def corner_levels():
+    """the corner roofs, as in the glass viewer: the kind of every corner is the set of angles of the tiles that meet
+    there, in units of 36 degrees (2 and 3 at the sharp and blunt corners of a fat rhombus, 1 and 4 at those of a thin
+    one).  Corners of kind 3 3 4 go up by 2 RIDGE, corners of kind 2 4 4 down by RIDGE; every rhombus then folds along
+    its short diagonal into a ridge."""
+    ang = {}
+    for t in TILES:
+        x = t @ E; fat = is_fat(t)
+        long02 = np.linalg.norm(x[0] - x[2]) > np.linalg.norm(x[1] - x[3])
+        for i, K in enumerate(t):
+            sharp = (i % 2 == 0) == long02
+            ang.setdefault(tuple(K), []).append((2 if sharp else 3) if fat else (1 if sharp else 4))
+    lev = {}
+    for K, L in ang.items():
+        if sum(L) != 10: continue                       # corners on the rim of the disc stay
+        st = ''.join(map(str, sorted(L)))
+        lev[K] = 2 if st == '334' else -1 if st == '244' else 0
+    return lev
+
+
+RIDGE = 0.15
+LEVEL = corner_levels()
+Z0 = np.mean([K.sum() / 2 for K in np.unique(TILES.reshape(-1, 5), axis=0)])
+roof11 = lambda K: np.sum(K) / 2 + RIDGE * LEVEL.get(tuple(K), 0)   # the painter's roof, folded from Wieringa's: eleven triangles
+roof6 = lambda K: Z0 + RIDGE * LEVEL.get(tuple(K), 0)               # folded from a level plane: six triangles
 
 
 def central_decagon():
@@ -130,16 +159,16 @@ def save(im, name):
     print(name, im.size)
 
 
-def three_d(tmp):
+def three_d(tmp, which):
     # the roof and its copy, one step up along b = (1,1,1,1,1): every height grows by 5/2
     S = Scene()
-    for t in disc(4.3): S.roof_tile(t, 0.0); S.roof_tile(t, 0.0, lift=2.5)
+    for t in disc(4.3): S.roof_tile(t); S.roof_tile(t, lift=2.5)
     S.dump(os.path.join(tmp, 'lift.json'))
     # decagon, rhombic icosahedron, sphere
     K0, pit, ten = central_decagon()
     B = K0 if pit else K0 - 1
     cap = Scene()
-    for t in ten: cap.roof_tile(t, 0.0)
+    for t in ten: cap.roof_tile(t)
     cap.dump(os.path.join(tmp, 'cap.json'))
     ico = Scene(); centre = pos(B) + [0, 0, 1.25]
     for F, fat in icosahedron(B): ico.quad([pos(K) for K in F], ALU if fat else BRASS, out=centre)
@@ -147,16 +176,16 @@ def three_d(tmp):
     bl = Scene()
     for tri, fat in ball(centre, pit): bl.tri(*tri, ALU if fat else BRASS, (1, 1, 1), out=centre)
     bl.dump(os.path.join(tmp, 'ball.json'))
-    # Wieringa's roof and the painter's roof
-    for a, nm in ((0.0, 'wieringa'), (0.35, 'painter')):
+    # Wieringa's roof, the painter's roof and the 6-triangle roof
+    for h, nm in ((None, 'wieringa'), (roof11, 'roof11'), (roof6, 'roof6')):
         R = Scene()
-        for t in disc(8.5): R.roof_tile(t, a)
+        for t in disc(8.5): R.roof_tile(t, h)
         R.dump(os.path.join(tmp, nm + '.json'))
     side, top = 'az=-62&el=11', 'az=-90&el=90'
-    jobs = [('lift.json', f'{side}&w=1300&h=950&s=120', 'lift_side.png'), ('lift.json', f'{top}&w=1300&h=950&s=100', 'lift_top.png')]
-    for nm in ('cap', 'ico', 'ball'):
+    jobs = [('lift.json', f'{side}&w=1300&h=950&s=120', 'lift_side.png'), ('lift.json', f'{top}&w=1300&h=950&s=100', 'lift_top.png')] if 'lift' in which else []
+    for nm in ('cap', 'ico', 'ball') if 'decagon' in which else ():
         jobs += [(nm + '.json', f'{top}&w=900&h=900&s=210', nm + '_top.png'), (nm + '.json', f'az=-62&el=15&w=900&h=900&s=210', nm + '_side.png')]
-    jobs += [(nm + '.json', 'az=-62&el=34&w=1400&h=1000&s=72', nm + '.png') for nm in ('wieringa', 'painter')]
+    jobs += [(nm + '.json', 'az=-62&el=34&w=1400&h=1000&s=72', nm + '.png') for nm in ('wieringa', 'roof11', 'roof6') if 'roofs' in which]
     asyncio.run(render(tmp, [(a, b, os.path.join(tmp, c)) for a, b, c in jobs]))
     print('decagon at the centre:', 'pit' if pit else 'peak', '| lowest corner of the rhombic icosahedron', B)
 
@@ -242,12 +271,13 @@ def delaunay_picture():
 
 
 if __name__ == '__main__':
+    which = set(sys.argv[1:]) or {'lift', 'decagon', 'roofs', 'delaunay'}
     with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(HERE, 'glass_figs.html')) as f: open(os.path.join(tmp, 'glass_figs.html'), 'w').write(f.read())
-        three_d(tmp)
+        three_d(tmp, which)
         L = lambda n: Image.open(os.path.join(tmp, n)).convert('RGB')
         C = lambda n: (lambda im: im.crop(bbox(im)))(L(n))
-        save(row([C('lift_side.png'), C('lift_top.png')], gap=60), 'glass_lift')
-        save(grid([[L('cap_top.png'), L('ico_top.png'), L('ball_top.png')], [L('cap_side.png'), L('ico_side.png'), L('ball_side.png')]], gap=60), 'glass_decagon')
-        save(row([C('wieringa.png'), C('painter.png')], gap=60), 'glass_roofs')
-    delaunay_picture()
+        if 'lift' in which: save(row([C('lift_side.png'), C('lift_top.png')], gap=60), 'glass_lift')
+        if 'decagon' in which: save(grid([[L('cap_top.png'), L('ico_top.png'), L('ball_top.png')], [L('cap_side.png'), L('ico_side.png'), L('ball_side.png')]], gap=60), 'glass_decagon')
+        if 'roofs' in which: save(row([C('wieringa.png'), C('roof11.png'), C('roof6.png')], gap=60), 'glass_roofs')
+    if 'delaunay' in which: delaunay_picture()
