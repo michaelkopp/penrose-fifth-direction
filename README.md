@@ -5,8 +5,8 @@ casts no shadow in the plane of the tiling and none in the internal plane, and y
 changes the tiling. This repository follows that direction: it paints pictures into Penrose-type tilings, twists
 a tiling around a pentagonal hole, and lifts the tilings into roofs made of a single golden rhombus.
 
-- **Website** (for everyone): `index.html`, with interactive pieces that compute the tilings in the browser,
-  including a painter for your own images.
+- **Website** (for everyone): `index.html`, https://michaelkopp.github.io/penrose-fifth-direction/,  with interactive pieces that compute the tilings in the browser,
+  including a painter for your own images. 
 - **Paper** (for mathematical readers): [`paper/fifth_direction.pdf`](paper/fifth_direction.pdf), with its LaTeX
   source.
 - **Code**: the Python and C programs behind every picture and number, in [`code/`](code/).
